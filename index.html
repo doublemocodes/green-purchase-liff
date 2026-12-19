@@ -1,0 +1,1054 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+
+  <title>綠色採購資訊回報</title>
+
+  <!-- LINE LIFF SDK -->
+  <script src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
+
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      font-family: Arial, "Noto Sans TC", sans-serif;
+      background: #f1f6f1;
+      margin: 0;
+      padding: 16px;
+      color: #333;
+    }
+
+    .card {
+      background: #fff;
+      padding: 22px;
+      border-radius: 16px;
+      max-width: 520px;
+      margin: auto;
+      box-shadow: 0 3px 15px rgba(0, 0, 0, .06);
+    }
+
+    h2 {
+      color: #247a43;
+      text-align: center;
+      margin-top: 4px;
+      margin-bottom: 8px;
+    }
+
+    .subtitle {
+      text-align: center;
+      color: #888;
+      font-size: 13px;
+      margin-bottom: 22px;
+    }
+
+    .section-title {
+      color: #247a43;
+      font-weight: bold;
+      margin-top: 24px;
+      padding-bottom: 8px;
+      border-bottom: 1px solid #e4eee5;
+    }
+
+    label {
+      display: block;
+      margin-top: 16px;
+      font-weight: bold;
+      font-size: 14px;
+    }
+
+    .required {
+      color: #d93025;
+    }
+
+    input,
+    select,
+    textarea {
+      width: 100%;
+      padding: 12px;
+      margin-top: 7px;
+      border: 1px solid #d5dcd5;
+      border-radius: 8px;
+      font-size: 16px;
+      background: #fff;
+    }
+
+    input:focus,
+    select:focus,
+    textarea:focus {
+      outline: none;
+      border-color: #188b48;
+    }
+
+    input[type="file"] {
+      font-size: 14px;
+      background: #f8faf8;
+    }
+
+    .hint {
+      color: #888;
+      font-size: 12px;
+      margin-top: 5px;
+    }
+
+    button {
+      width: 100%;
+      background: #188b48;
+      color: white;
+      border: none;
+      padding: 15px;
+      margin-top: 28px;
+      border-radius: 9px;
+      font-size: 17px;
+      font-weight: bold;
+      cursor: pointer;
+    }
+
+    button:disabled {
+      opacity: .5;
+      cursor: not-allowed;
+    }
+
+    #userStatus {
+      background: #f0f7f0;
+      border-radius: 8px;
+      padding: 12px;
+      font-size: 13px;
+      color: #247a43;
+      text-align: center;
+      margin-bottom: 20px;
+    }
+
+    #status {
+      margin-top: 18px;
+      padding: 12px;
+      border-radius: 8px;
+      font-size: 14px;
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+    }
+
+    .success {
+      background: #e9f7ed;
+      color: #18783a;
+    }
+
+    .error {
+      background: #fff0ef;
+      color: #c62828;
+    }
+
+    .footer {
+      text-align: center;
+      font-size: 12px;
+      color: #aaa;
+      margin-top: 22px;
+    }
+
+    /* 環保標章圖片選擇區 */
+    .eco-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+      margin-top: 10px;
+    }
+
+    .eco-option {
+      width: 100%;
+      height: 85px;
+      margin: 0;
+      padding: 8px;
+      background: #fff;
+      color: #333;
+      border: 1px solid #d5dcd5;
+      border-radius: 10px;
+
+      display: flex;
+      flex-direction: row;
+      align-items: center;
+      justify-content: flex-start;
+      gap: 8px;
+
+      cursor: pointer;
+      font-size: 13px;
+      text-align: left;
+      box-sizing: border-box;
+    }
+
+    .eco-option img {
+      width: 55px;
+      height: 65px;
+      object-fit: contain;
+      flex-shrink: 0;
+    }
+
+    .eco-option span {
+      flex: 1;
+      min-width: 0;
+      display: block;
+      font-size: 13px;
+      font-weight: 500;
+      text-align: left !important;
+      overflow-wrap: anywhere;
+    }
+
+    .eco-option .eco-no-image {
+      width: 55px;
+      height: 65px;
+      flex: 0 0 55px;
+      display: flex;
+      align-items: center;
+      justify-content: flex-start;
+      font-size: 22px;
+    }
+
+    /* 被選取的標章 */
+    .eco-option.selected {
+      border: 2px solid #188b48;
+      background: #eaf7ed;
+      color: #188b48;
+      font-weight: bold;
+    }
+
+    /* 頁籤切換 */
+    .tab-nav {
+      display: flex;
+      gap: 8px;
+      margin: 4px 0 20px;
+    }
+
+    .tab-nav button {
+      width: 50%;
+      margin: 0;
+      padding: 12px 8px;
+      background: #edf4ee;
+      color: #247a43;
+      border: 1px solid #dce9dd;
+      border-radius: 9px;
+      font-size: 15px;
+    }
+
+    .tab-nav button.active {
+      background: #188b48;
+      border-color: #188b48;
+      color: #fff;
+    }
+
+    .tab-panel {
+      display: none;
+    }
+
+    .tab-panel.active {
+      display: block;
+    }
+  </style>
+
+</head>
+
+<body>
+
+  <div class="card">
+
+    <h2>🌱 綠色採購資訊回報</h2>
+
+    <div class="subtitle">
+      請填寫採購資料及附上相關證明
+    </div>
+
+    <div id="userStatus">
+      系統初始化中...
+    </div>
+
+    <!-- 頁籤切換 -->
+    <div class="tab-nav" role="tablist" aria-label="回報類型">
+      <button type="button" id="purchaseTab" class="active"
+        role="tab" aria-selected="true" aria-controls="purchasePanel">
+        採購資訊
+      </button>
+      <button type="button" id="simpleTab"
+        role="tab" aria-selected="false" aria-controls="simplePanel">
+        簡易回報
+      </button>
+    </div>
+
+    <!-- 第一個頁籤：採購資訊 -->
+    <div id="purchasePanel" class="tab-panel active">
+      <form id="form">
+
+        <!-- 採購資料 -->
+
+        <div class="section-title">
+          一、採購資訊
+        </div>
+
+        <label for="name">
+        填報人姓名 <span class="required">*</span>
+      </label>
+
+        <input
+        type="text"
+        id="name"
+        maxlength="100"
+        required
+        placeholder="請輸入姓名">
+
+        <label for="case">
+        歸屬案件編號或案名
+      </label>
+
+        <textarea
+        id="case"
+        rows="3"
+        maxlength="300"
+        placeholder="請輸入案件編號或案名"></textarea>
+
+        <label for="product">
+        產品名稱 <span class="required">*</span>
+      </label>
+
+        <input
+        type="text"
+        id="product"
+        maxlength="500"
+        required
+        placeholder="請輸入採購產品名稱">
+
+        <label for="type">
+        型號/系列型號 <span class="required">*</span>
+      </label>
+
+        <input
+        type="text"
+        id="type"
+        maxlength="500"
+        required
+        placeholder="請輸入採購產品型號/系列型號">
+
+        <label for="vendor">
+        供應廠商
+      </label>
+
+        <input
+        type="text"
+        id="vendor"
+        maxlength="200"
+        placeholder="請輸入廠商名稱">
+
+        <label for="date">
+        採購日期 <span class="required">*</span>
+      </label>
+
+        <input
+        type="date"
+        id="date"
+        required>
+
+        <label for="quantity">
+        採購數量 <span class="required">*</span>
+      </label>
+
+        <input
+        type="number"
+        id="quantity"
+        min="1"
+        step="1"
+        required
+        placeholder="請輸入數量">
+
+        <label for="amount">
+        採購金額（元） <span class="required">*</span>
+      </label>
+
+        <input
+        type="number"
+        id="amount"
+        min="0"
+        step="1"
+        required
+        placeholder="請輸入採購金額">
+
+        <label for="note">
+        備註
+      </label>
+
+        <textarea
+        id="note"
+        rows="2"
+        maxlength="500"
+        placeholder="可填入世成簽核編號或購買網址以供查詢"></textarea>
+
+
+        <!-- 綠色採購 -->
+
+        <div class="section-title">
+          二、綠色採購資訊
+        </div>
+
+        <label for="green">
+        綠色採購認定 <span class="required">*</span>
+      </label>
+
+        <select id="green" required>
+        <option value="是" selected>是</option>
+        <option value="待確認">待確認</option>
+      </select>
+
+        <label>
+      綠色採購類型
+      </label>
+
+        <input type="hidden" id="ecoLabel" value="">
+
+        <div class="eco-grid">
+
+          <button type="button" class="eco-option" data-value="環保標章">
+          <img
+            src="https://drive.google.com/thumbnail?id=1DuMsBliIJJanaCsbpQGrGMWGZKO3bBw-&sz=w400"
+            alt="環保標章">
+          <span>環保標章</span>
+        </button>
+
+          <button type="button" class="eco-option" data-value="第二類環保標章">
+          <img
+            src="https://drive.google.com/thumbnail?id=1lk0dWC_xz5GYrp96xhtqvjGqTKLs6MHU&sz=w400"
+            alt="第二類環保標章">
+          <span>第二類環保標章</span>
+        </button>
+
+          <button type="button" class="eco-option" data-value="節能標章">
+          <img
+            src="https://drive.google.com/thumbnail?id=1FE6GSylU1mMQI1b79LWz1-0tg227gn2i&sz=w400"
+            alt="節能標章">
+          <span>節能標章</span>
+        </button>
+
+          <button type="button" class="eco-option" data-value="省水標章">
+          <img
+            src="https://drive.google.com/thumbnail?id=1z4sm6hTe_bhWk3B8_OFrqWcdWXbmRvuI&sz=w400"
+            alt="省水標章">
+          <span>省水標章</span>
+       </button>
+
+          <button type="button" class="eco-option" data-value="能源效率分級標示">
+          <img
+            src="https://drive.google.com/thumbnail?id=1x3xERvCvFK1iZ57q6SvVuc6yMb2eQjiD&sz=w400"
+            alt="能源效率分級標示">
+          <span>能源效率分級標示</span>
+        </button>
+
+          <button type="button" class="eco-option" data-value="綠建材標章">
+          <img
+            src="https://drive.google.com/thumbnail?id=1MKPH8_vnosmqeIKL76QxRenezDHLPoeH&sz=w400"
+            alt="綠建材標章">
+          <span>綠建材標章</span>
+        </button>
+
+          <button type="button" class="eco-option" data-value="減碳標籤&碳足跡標籤">
+          <img
+            src="https://drive.google.com/thumbnail?id=1x-eYCfRwk33TvqPVAtmCIs4OQ_9k0re7&sz=w400"
+            alt="減碳標籤&碳足跡標籤">
+          <span>減碳標籤&碳足跡標籤</span>
+        </button>
+
+          <button type="button" class="eco-option" data-value="其他綠色採購">
+          <span class="eco-no-image">🌱</span>
+          <span>其他綠色採購</span>
+        </button>
+        </div>
+
+        <label for="greennote">
+        其他綠色採購說明
+      </label>
+
+        <input
+        type="text"
+        id="greennote"
+        maxlength="100">
+        <div class="hint">國外標章哪一類、綠色意涵項目哪一種、等等。</div>
+
+        <!-- 採購類別：保留欄位但不顯示於表單 -->
+        <input type="hidden" id="category" value="">
+        <!--  <label for="category">
+        採購類別 <span class="required">*</span>
+      </label>
+
+        <select id="category" required>
+        <option value="">請選擇採購類別</option>
+        <option value="資源回收產品類">資源回收產品類(衛生紙、紙箱、廢輪胎橡膠粉等)</option>
+        <option value="清潔產品類">清潔產品類(洗手乳、洗碗精、地板清潔劑等)</option>
+        <option value="資訊產品類">資訊產品類(電腦、事務機、投影機、碳粉匣等)</option>
+        <option value="家電產品類">家電產品類(冷氣機、電冰箱、洗衣機、電風扇等)</option>
+        <option value="省水產品類">省水產品類(馬桶、水龍頭等)</option>
+        <option value="省電產品類">省電產品類(飲水機、燈泡、LED平板燈等)</option>
+        <option value="OA辦公室用具產品類">OA辦公室用具產品類(辦公室用紙、碎紙機、油墨等)</option>
+        <option value="建材類">建材類(磁磚、油漆、卜特蘭水泥等)</option>
+        <option value="日常用品類">日常用品類(汽車、機車、床墊等)</option>
+        <option value="服務類">服務類(環保標章之旅宿、旅行社、育樂場所)</option>
+      </select> -->
+
+
+        <!-- 附件 -->
+
+        <div class="section-title">
+          三、附件上傳
+        </div>
+
+        <label for="invoice">
+        發票附件
+      </label>
+
+        <input
+        type="file"
+        id="invoice"
+        accept=".pdf,.jpg,.jpeg,.png">
+
+        <div class="hint">
+          支援 PDF、JPG、PNG，單一檔案不超過 5MB
+        </div>
+
+        <label for="proof">
+        環保標章或其他證明
+      </label>
+
+        <input
+        type="file"
+        id="proof"
+        accept=".pdf,.jpg,.jpeg,.png">
+
+        <div class="hint">
+          支援 PDF、JPG、PNG，單一檔案不超過 5MB
+        </div>
+
+
+        <button
+        type="submit"
+        id="submit">
+
+        送出採購回報
+
+      </button>
+
+      </form>
+    </div><!-- /purchasePanel -->
+
+
+
+    <!-- 第二個頁籤：簡易需求回報 -->
+    <div id="simplePanel" class="tab-panel">
+      <form id="simpleForm">
+
+        <div class="section-title">
+          一、需求回報資訊
+        </div>
+
+        <label for="simpleName">
+          填報人姓名 <span class="required">*</span>
+        </label>
+        <input
+          type="text"
+          id="simpleName"
+          maxlength="100"
+          required
+          placeholder="請輸入填報人姓名">
+
+        <label for="department">
+          需求部門 <span class="required">*</span>
+        </label>
+        <input
+          type="text"
+          id="department"
+          maxlength="100"
+          required
+          placeholder="請輸入需求部門">
+
+        <label for="simpleCase">
+          需求案件編號及案名 <span class="required">*</span>
+        </label>
+        <textarea
+          id="simpleCase"
+          rows="2"
+          maxlength="300"
+          required
+          placeholder="請輸入需求案件編號及案名"></textarea>
+        <div class="hint">請將需求案件編號列出。</div>
+
+
+        <div class="section-title">
+          二、需求條件（選填）
+        </div>
+
+        <label for="requestAmount">
+          需求金額（元）
+        </label>
+        <input
+          type="number"
+          id="requestAmount"
+          min="0"
+          step="1"
+          placeholder="請輸入需求金額（非必填）">
+        <div class="hint">如無金額限制，可留白。</div>
+
+        <label for="deadlineDate">
+          需求期限日期(幾號前填報完成)
+        </label>
+        <input type="date" id="deadlineDate">
+        <div class="hint">如無期限要求，可不選日期。</div>
+
+        <button type="submit" id="simpleSubmit">
+          送出簡易回報
+        </button>
+
+      </form>
+    </div><!-- /simplePanel -->
+
+
+
+    <div id="status" aria-live="polite">
+    </div>
+
+    <div class="footer">
+      綠色採購資訊回報系統
+    </div>
+
+  </div>
+
+
+  <script>
+    const LIFF_ID = '<?= liffId ?>';
+
+    const btn = document.getElementById('submit');
+    const simpleBtn = document.getElementById('simpleSubmit');
+
+    const status = document.getElementById('status');
+
+    // 頁籤切換
+    const purchaseTab = document.getElementById('purchaseTab');
+    const simpleTab = document.getElementById('simpleTab');
+    const purchasePanel = document.getElementById('purchasePanel');
+    const simplePanel = document.getElementById('simplePanel');
+
+    function switchTab(tabName) {
+      const isPurchase = tabName === 'purchase';
+
+      purchaseTab.classList.toggle('active', isPurchase);
+      simpleTab.classList.toggle('active', !isPurchase);
+
+      purchaseTab.setAttribute('aria-selected', String(isPurchase));
+      simpleTab.setAttribute('aria-selected', String(!isPurchase));
+
+      purchasePanel.classList.toggle('active', isPurchase);
+      simplePanel.classList.toggle('active', !isPurchase);
+
+      status.className = '';
+      status.textContent = '';
+    }
+
+    purchaseTab.addEventListener('click', () => switchTab('purchase'));
+    simpleTab.addEventListener('click', () => switchTab('simple'));
+
+    // 金額與期限日期皆為選填欄位
+    const deadlineDateInput = document.getElementById('deadlineDate');
+
+
+    /**************************************************
+     * 一、取得當地日期
+     **************************************************/
+
+    function getLocalDate() {
+
+      const now = new Date();
+
+      const year = now.getFullYear();
+
+      const month = String(
+        now.getMonth() + 1
+      ).padStart(2, '0');
+
+      const day = String(
+        now.getDate()
+      ).padStart(2, '0');
+
+      return `${year}-${month}-${day}`;
+
+    }
+
+
+    /**************************************************
+     * 二、LIFF 初始化
+     *
+     * 不取得任何 LINE 使用者資料
+     * 不呼叫 liff.login()
+     **************************************************/
+
+    async function init() {
+
+      const userStatus = document.getElementById('userStatus');
+
+      userStatus.textContent = '正在初始化系統...';
+
+      try {
+
+        await liff.init({
+          liffId: LIFF_ID
+        });
+
+        console.log('LIFF 初始化成功');
+
+        userStatus.textContent =
+          '系統已就緒｜可直接填寫採購資料';
+
+      } catch (error) {
+
+        console.error('LIFF 初始化失敗：', error);
+
+        userStatus.textContent =
+          '一般填報模式｜可直接填寫資料';
+
+      }
+
+      document.getElementById('date').value =
+        getLocalDate();
+
+    }
+
+
+    /**************************************************
+     * 三、讀取附件
+     **************************************************/
+
+    function readFile(input) {
+
+      return new Promise((resolve, reject) => {
+
+        const file = input.files[0];
+
+        if (!file) {
+          resolve(null);
+          return;
+        }
+
+        if (file.size > 5 * 1024 * 1024) {
+          reject(
+            new Error('單一附件不可超過 5MB')
+          );
+          return;
+        }
+
+        const allowed = [
+          'application/pdf',
+          'image/jpeg',
+          'image/png'
+        ];
+
+        if (!allowed.includes(file.type)) {
+          reject(
+            new Error('只接受 PDF、JPG、PNG 格式')
+          );
+          return;
+        }
+
+        const reader = new FileReader();
+
+        reader.onload = () => {
+
+          const result = reader.result;
+
+          if (
+            typeof result !== 'string' ||
+            !result.includes(',')
+          ) {
+            reject(
+              new Error('附件讀取格式錯誤')
+            );
+            return;
+          }
+
+          resolve({
+
+            name: file.name,
+
+            mimeType: file.type,
+
+            data: result.split(',')[1]
+
+          });
+
+        };
+
+        reader.onerror = () => {
+
+          reject(
+            new Error('附件讀取失敗')
+          );
+
+        };
+
+        reader.readAsDataURL(file);
+
+      });
+
+    }
+
+
+    /**************************************************
+     * 四、呼叫 Google Apps Script
+     **************************************************/
+
+    function callServer(functionName, data) {
+
+      return new Promise((resolve, reject) => {
+
+        google.script.run
+
+          .withSuccessHandler(resolve)
+
+          .withFailureHandler(error => {
+
+            reject(
+              new Error(
+                error && error.message
+                  ? error.message
+                  : '伺服器發生錯誤'
+              )
+            );
+
+          })[functionName](data);
+
+      });
+
+    }
+
+
+    /**************************************************
+     * 五、送出採購資料
+     **************************************************/
+
+    document.getElementById('form')
+      .addEventListener('submit', async event => {
+
+        event.preventDefault();
+
+        if (
+          !document.getElementById('form')
+            .reportValidity()
+        ) {
+          return;
+        }
+
+        btn.disabled = true;
+
+        status.className = '';
+
+        status.textContent =
+          '資料上傳中，請稍候，請勿關閉頁面...';
+
+        try {
+
+          // 讀取附件
+
+          const invoice = await readFile(
+            document.getElementById('invoice')
+          );
+
+          const proof = await readFile(
+            document.getElementById('proof')
+          );
+
+          // 組合資料（不包含 LINE 使用者資料）
+
+          const payload = {
+
+            name:
+              document.getElementById('name').value,
+
+            case:
+              document.getElementById('case').value,
+
+            product:
+              document.getElementById('product').value,
+
+            type:
+              document.getElementById('type').value,
+
+            vendor:
+              document.getElementById('vendor').value,
+
+            date:
+              document.getElementById('date').value,
+
+            quantity:
+              document.getElementById('quantity').value,
+
+            amount:
+              document.getElementById('amount').value,
+
+            note:
+              document.getElementById('note').value,
+
+            green:
+              document.getElementById('green').value,
+ 
+            ecoLabel:
+              document.getElementById('ecoLabel').value,
+
+            greennote:
+              document.getElementById('greennote').value,
+            
+            category:
+              document.getElementById('category').value,
+
+            invoice: invoice,
+
+            proof: proof
+          };
+
+          // 儲存資料
+
+          const result = await callServer(
+            'savePurchase',
+            payload
+          );
+
+          if (!result || !result.success) {
+
+            throw new Error(
+              '伺服器未確認資料送出成功'
+            );
+
+          }
+
+          // 成功訊息
+
+          status.className = 'success';
+
+          status.textContent =
+            '✅ 採購回報成功！\n' +
+            '回報編號：' + result.id;
+
+          // 清空表單
+
+          document.getElementById('form').reset();
+
+          // 清除環保標章選取外觀
+          document.querySelectorAll('.eco-option')
+          .forEach(item => item.classList.remove('selected'));
+
+          // 清空環保標章欄位
+          document.getElementById('ecoLabel').value = '';
+
+          // 重設採購日期
+          document.getElementById('date').value = getLocalDate();
+
+        } catch (error) {
+
+          status.className = 'error';
+
+          status.textContent =
+            '❌ 送出失敗：' +
+            (error.message || '請聯絡管理員');
+
+        } finally {
+
+          btn.disabled = false;
+
+        }
+
+      });
+
+    /**************************************************
+     * 六、送出簡易需求回報
+     **************************************************/
+
+    document.getElementById('simpleForm')
+      .addEventListener('submit', async event => {
+
+        event.preventDefault();
+
+        const simpleForm = document.getElementById('simpleForm');
+
+        if (!simpleForm.reportValidity()) {
+          return;
+        }
+
+        simpleBtn.disabled = true;
+        status.className = '';
+        status.textContent = '資料送出中，請稍候...';
+
+        try {
+
+          const payload = {
+            name: document.getElementById('simpleName').value,
+            department: document.getElementById('department').value,
+            case: document.getElementById('simpleCase').value.trim(),
+            requestAmount: document.getElementById('requestAmount').value,
+            deadlineDate: document.getElementById('deadlineDate').value,
+          };
+
+          const result = await callServer(
+            'saveSimpleRequest',
+            payload
+          );
+
+          if (!result || !result.success) {
+            throw new Error('伺服器未確認簡易回報送出成功');
+          }
+
+          status.className = 'success';
+          status.textContent =
+            '✅ 簡易需求回報成功！\n' +
+            '回報編號：' + result.id;
+
+          simpleForm.reset();
+
+
+        } catch (error) {
+
+          status.className = 'error';
+          status.textContent =
+            '❌ 送出失敗：' +
+            (error.message || '請聯絡管理員');
+
+        } finally {
+
+          simpleBtn.disabled = false;
+
+        }
+
+      });
+
+
+    /* 環保標章選取功能 */
+    document.querySelectorAll('.eco-option').forEach(button => {
+
+    button.addEventListener('click', function() {
+
+    // 清除其他選取狀態
+    document.querySelectorAll('.eco-option')
+      .forEach(item => item.classList.remove('selected'));
+
+    // 標示目前選取
+    this.classList.add('selected');
+
+    // 寫入原本 ecoLabel 欄位
+    document.getElementById('ecoLabel').value =
+      this.dataset.value;
+
+   });
+
+  });
+
+    /**************************************************
+     * 七、啟動系統
+     **************************************************/
+
+    init();
+
+  </script>
+
+</body>
+
+</html>
