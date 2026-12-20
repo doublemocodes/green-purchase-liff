@@ -329,23 +329,51 @@ function getCellValue_(row, index) {
 }
 
 
+
 function sendAdminNotification_(subject, body) {
   const emails = PropertiesService.getScriptProperties()
     .getProperty('ADMIN_EMAILS');
 
-  if (!emails) return;
+  if (!emails) {
+    console.warn('尚未設定 ADMIN_EMAILS，略過通知。');
+    return;
+  }
 
-  emails.split(',')
-    .map(email => email.trim())
-    .filter(Boolean)
-    .forEach(email => {
+  const emailList = [
+    ...new Set(
+      emails
+        .split(/[,;\n]+/)
+        .map(email => email.trim())
+        .filter(email =>
+          /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)
+        )
+    )
+  ];
+
+  if (emailList.length === 0) {
+    console.warn('ADMIN_EMAILS 沒有有效的 Email 地址。');
+    return;
+  }
+
+  emailList.forEach(email => {
+    try {
       MailApp.sendEmail({
         to: email,
         subject: subject,
         body: body
       });
-    });
+
+      console.log('管理員通知已寄出：' + email);
+
+    } catch (error) {
+      console.error(
+        '管理員通知寄送失敗：' + email,
+        error
+      );
+    }
+  });
 }
+
 
 
 /******************************************************
@@ -526,8 +554,7 @@ function saveAttachment_(fileData) {
  * itemName、amount、ecoDecision、ecoType、note、attachment
  */
 function savePurchase(data) {
-  const lock = LockService.getScriptLock();
-  lock.waitLock(30000);
+  
 
   try {
     if (!data) {
@@ -558,10 +585,14 @@ if (!['是', '否'].includes(data.ecoDecision)) {
 }
 
 if (
-  typeof data.note === 'string' &&
-  data.note.length > 2000
+  data.note !== undefined &&
+  data.note !== null &&
+  (
+    typeof data.note !== 'string' ||
+    data.note.length > 2000
+  )
 ) {
-  throw new Error('備註不可超過 2000 字。');
+  throw new Error('備註格式不正確，且不得超過 2000 字。');
 }
 
     const user = verifyLineUser_(data.idToken);
@@ -572,16 +603,27 @@ if (
       throw new Error('請填寫採購品項及供應商。');
     }
 
-    if (!Number.isFinite(amount) || amount < 0) {
-      throw new Error('採購金額格式不正確。');
-    }
+    if (
+  data.amount === '' ||
+  data.amount === null ||
+  data.amount === undefined ||
+  !Number.isFinite(amount) ||
+  amount < 0 ||
+  amount > 999999999
+) {
+  throw new Error('採購金額格式不正確。');
+}
 
     if (
-      data.ecoDecision === '是' &&
-      !data.ecoType
-    ) {
-      throw new Error('請選擇綠色採購類型。');
-    }
+  data.ecoDecision === '是' &&
+  (
+    typeof data.ecoType !== 'string' ||
+    !data.ecoType.trim() ||
+    data.ecoType.length > 100
+  )
+) {
+  throw new Error('請選擇正確的綠色採購類型。');
+}
 
     const attachmentUrl = saveAttachment_(data.attachment);
 
@@ -608,7 +650,17 @@ if (
       now
     ];
 
-    sheet.appendRow(row);
+    const lock = LockService.getScriptLock();
+
+if (!lock.tryLock(10000)) {
+  throw new Error('系統忙碌中，請稍後再試。');
+}
+
+try {
+  sheet.appendRow(row);
+} finally {
+  lock.releaseLock();
+}
 
     sendAdminNotification_(
       '【綠色採購】收到新回報 ' + recordId,
@@ -630,9 +682,7 @@ if (
       message: '採購回報已成功送出。'
     };
 
-  } finally {
-    lock.releaseLock();
-  }
+  
 }
 
 
@@ -648,8 +698,7 @@ if (
  * content、note、attachment
  */
 function saveSimpleRequest(data) {
-  const lock = LockService.getScriptLock();
-  lock.waitLock(30000);
+  
 
   try {
     if (!data) {
@@ -676,10 +725,14 @@ if (
 }
 
 if (
-  typeof data.note === 'string' &&
-  data.note.length > 2000
+  data.note !== undefined &&
+  data.note !== null &&
+  (
+    typeof data.note !== 'string' ||
+    data.note.length > 2000
+  )
 ) {
-  throw new Error('備註不可超過 2000 字。');
+  throw new Error('備註格式不正確，且不得超過 2000 字。');
 }
 
     const user = verifyLineUser_(data.idToken);
@@ -694,20 +747,31 @@ if (
     const recordId = createRecordId_('SR');
     const now = new Date();
 
-    sheet.appendRow([
-      recordId,
-      now,
-      user.lineUserId,
-      user.name,
-      data.department || '',
-      data.requestType,
-      data.content,
-      data.note || '',
-      attachmentUrl,
-      '待處理',
-      now
-    ]);
+    const row = [
+  recordId,
+  now,
+  user.lineUserId,
+  user.name,
+  data.department || '',
+  data.requestType,
+  data.content,
+  data.note || '',
+  attachmentUrl,
+  '待處理',
+  now
+];
 
+const lock = LockService.getScriptLock();
+
+if (!lock.tryLock(10000)) {
+  throw new Error('系統忙碌中，請稍後再試。');
+}
+
+try {
+  sheet.appendRow(row);
+} finally {
+  lock.releaseLock();
+}
     sendAdminNotification_(
       '【簡易需求】收到新回報 ' + recordId,
       [
@@ -721,15 +785,19 @@ if (
       ].join('\n')
     );
 
-    return {
+        return {
       success: true,
       recordId: recordId,
       message: '需求回報已成功送出。'
     };
 
-  } finally {
-    lock.releaseLock();
+  } catch (error) {
+    console.error('簡易需求回報失敗：', error);
+    throw error;
   }
+}
+
+  
 }
 
 
@@ -965,9 +1033,7 @@ const isPurchase = type === 'purchase';
       sheet.getRange(targetRow, 16).setValue(new Date());
 
     } else {
-      if (!data.content || !data.requestType) {
-        throw new Error('請填寫需求類型及內容。');
-      }
+      
 
       let attachmentUrl = oldRow[8];
 
@@ -1142,87 +1208,111 @@ function getAdminData(token) {
 /******************************************************
  * 十二、管理員更新處理狀態
  ******************************************************/
+
 function adminUpdateStatus(data) {
-  // 驗證管理員 Token
-  if (!data || !verifyAdmin_(data.token)) {
+  // 驗證資料格式及管理員 Token
+  if (
+    !data ||
+    typeof data !== 'object' ||
+    Array.isArray(data) ||
+    !verifyAdmin_(data.token)
+  ) {
     throw new Error('登入已失效，請重新登入。');
   }
 
   if (
     !['purchase', 'request'].includes(data.type) ||
-    !data.recordId
+    typeof data.recordId !== 'string' ||
+    !data.recordId.trim() ||
+    data.recordId.length > 100
   ) {
     throw new Error('回報資料格式不正確。');
   }
 
+  const allowedStatuses = [
+    '待處理',
+    '處理中',
+    '已完成',
+    '退回補件'
+  ];
+
+  if (!allowedStatuses.includes(data.status)) {
+    throw new Error('不合法的處理狀態。');
+  }
+
   const isPurchase = data.type === 'purchase';
 
-  const sheet = getSheet_(
-    isPurchase
-      ? CONFIG.PURCHASE_SHEET
-      : CONFIG.REQUEST_SHEET
-  );
+  const allowedAccounting = [
+    '待會計認定',
+    '認定符合',
+    '認定不符合'
+  ];
 
-  const values = sheet.getDataRange().getValues();
+  if (
+    isPurchase &&
+    Object.prototype.hasOwnProperty.call(data, 'accountingStatus') &&
+    !allowedAccounting.includes(data.accountingStatus)
+  ) {
+    throw new Error('不合法的會計認定狀態。');
+  }
 
-  for (let i = 1; i < values.length; i++) {
-    if (String(values[i][0]) === String(data.recordId)) {
-      const rowNumber = i + 1;
+  const lock = LockService.getScriptLock();
 
-      const allowedStatuses = [
-        '待處理',
-        '處理中',
-        '已完成',
-        '退回補件'
-      ];
+  if (!lock.tryLock(10000)) {
+    throw new Error('系統忙碌中，請稍後再試。');
+  }
 
+  try {
+    const sheet = getSheet_(
+      isPurchase
+        ? CONFIG.PURCHASE_SHEET
+        : CONFIG.REQUEST_SHEET
+    );
+
+    const values = sheet.getDataRange().getValues();
+
+    for (let i = 1; i < values.length; i++) {
       if (
-        data.status &&
-        allowedStatuses.indexOf(data.status) === -1
+        String(values[i][0]) === data.recordId.trim()
       ) {
-        throw new Error('不合法的處理狀態。');
-      }
+        const rowNumber = i + 1;
 
-      if (data.status) {
+        // 更新處理狀態
         sheet.getRange(
           rowNumber,
           isPurchase ? 14 : 10
         ).setValue(data.status);
-      }
 
-      if (
-        isPurchase &&
-        data.accountingStatus !== undefined
-      ) {
-        const allowedAccounting = [
-          '待會計認定',
-          '認定符合',
-          '認定不符合'
-        ];
-
+        // 更新採購案件的會計認定
         if (
-          allowedAccounting.indexOf(data.accountingStatus) === -1
+          isPurchase &&
+          Object.prototype.hasOwnProperty.call(
+            data,
+            'accountingStatus'
+          )
         ) {
-          throw new Error('不合法的會計認定狀態。');
+          sheet.getRange(rowNumber, 15)
+            .setValue(data.accountingStatus);
         }
 
-        sheet.getRange(rowNumber, 15)
-          .setValue(data.accountingStatus);
-      }
+        // 更新最後更新時間
+        sheet.getRange(
+          rowNumber,
+          isPurchase ? 16 : 11
+        ).setValue(new Date());
 
-      if (isPurchase) {
-        sheet.getRange(rowNumber, 16).setValue(new Date());
-      } else {
-        sheet.getRange(rowNumber, 11).setValue(new Date());
+        return {
+          success: true,
+          message: '資料狀態已更新。'
+        };
       }
-
-      return {
-        success: true,
-        message: '資料狀態已更新。'
-      };
     }
-  }
 
-  throw new Error('找不到指定的回報資料。');
+    throw new Error('找不到指定的回報資料。');
+
+  } finally {
+    lock.releaseLock();
+  }
 }
+
 
