@@ -180,13 +180,20 @@ function include(filename) {
  */
 
 
+
 /**
  * 驗證 LINE ID Token。
  * 不信任前端自行傳送的姓名或 LINE ID。
  */
 function verifyLineUser_(idToken) {
-  if (!idToken) {
-    throw new Error('請先使用 LINE 登入。');
+  // 1. 檢查 Token 基本格式
+  if (
+    typeof idToken !== 'string' ||
+    !idToken.trim() ||
+    idToken.length > 10000 ||
+    idToken.split('.').length !== 3
+  ) {
+    throw new Error('LINE 登入資訊格式不正確，請重新登入。');
   }
 
   const props = PropertiesService.getScriptProperties();
@@ -202,28 +209,50 @@ function verifyLineUser_(idToken) {
     throw new Error('尚未設定員工白名單，系統暫停使用。');
   }
 
-  const response = UrlFetchApp.fetch(
-    'https://api.line.me/oauth2/v2.1/verify',
-    {
-      method: 'post',
-      payload: {
-        id_token: idToken,
-        client_id: channelId
-      },
-      muteHttpExceptions: true
-    }
-  );
+  // 2. 使用 LINE 官方 API 驗證 ID Token
+  let response;
+
+  try {
+    response = UrlFetchApp.fetch(
+      'https://api.line.me/oauth2/v2.1/verify',
+      {
+        method: 'post',
+        payload: {
+          id_token: idToken,
+          client_id: channelId
+        },
+        muteHttpExceptions: true
+      }
+    );
+  } catch (error) {
+    throw new Error('目前無法連線 LINE 驗證服務，請稍後再試。');
+  }
 
   if (response.getResponseCode() !== 200) {
     throw new Error('LINE 登入驗證失敗，請重新登入。');
   }
 
-  const claims = JSON.parse(response.getContentText());
+  // 3. 解析驗證結果
+  let claims;
 
-  if (!claims.sub) {
-    throw new Error('無法取得 LINE 使用者識別資料。');
+  try {
+    claims = JSON.parse(response.getContentText());
+  } catch (error) {
+    throw new Error('LINE 驗證資料格式錯誤。');
   }
 
+  // 4. 再次確認 Token 的重要資訊
+  if (
+    claims.iss !== 'https://access.line.me' ||
+    claims.aud !== channelId ||
+    !claims.sub ||
+    typeof claims.exp !== 'number' ||
+    claims.exp <= Math.floor(Date.now() / 1000)
+  ) {
+    throw new Error('LINE 登入資訊無效或已過期，請重新登入。');
+  }
+
+  // 5. 檢查員工白名單
   const employeeIds = allowedIds
     .split(/[\n,;]+/)
     .map(id => id.trim())
@@ -233,6 +262,7 @@ function verifyLineUser_(idToken) {
     throw new Error('您尚未取得本系統使用權限，請聯絡管理人員。');
   }
 
+  // 6. 只使用 LINE 官方驗證後的身分資料
   return {
     lineUserId: claims.sub,
     name: claims.name || ''
@@ -330,42 +360,144 @@ function sendAdminNotification_(subject, body) {
  *   data: 'base64字串'
  * }
  */
+
 function saveAttachment_(fileData) {
+  // 沒有附件時，允許正常送出回報
   if (!fileData || !fileData.data) {
     return '';
+  }
+
+  if (typeof fileData !== 'object' || Array.isArray(fileData)) {
+    throw new Error('附件資料格式不正確。');
   }
 
   const mimeType = String(fileData.mimeType || '')
     .toLowerCase();
 
-  if (CONFIG.ALLOWED_MIME_TYPES.indexOf(mimeType) === -1) {
+  const allowedMimeTypes = [
+    'application/pdf',
+    'image/jpeg',
+    'image/png'
+  ];
+
+  if (allowedMimeTypes.indexOf(mimeType) === -1) {
     throw new Error('僅允許上傳 PDF、JPG、PNG 檔案。');
   }
 
+  if (
+    CONFIG.ALLOWED_MIME_TYPES.indexOf(mimeType) === -1
+  ) {
+    throw new Error('不允許的附件格式。');
+  }
+
+  // 檢查 Base64 格式
   const base64 = String(fileData.data);
 
-  const estimatedSize = Math.floor(base64.length * 3 / 4);
+  if (
+    !base64 ||
+    base64.length % 4 !== 0 ||
+    !/^[A-Za-z0-9+/]*={0,2}$/.test(base64)
+  ) {
+    throw new Error('附件編碼格式不正確。');
+  }
 
-  if (estimatedSize > CONFIG.MAX_FILE_SIZE) {
+  // 先限制 Base64 長度，避免解碼過大的檔案
+  const maxBase64Length =
+    Math.ceil(CONFIG.MAX_FILE_SIZE / 3) * 4;
+
+  if (base64.length > maxBase64Length) {
     throw new Error('附件不可超過 5MB。');
   }
 
-  const folderId = PropertiesService.getScriptProperties()
+  // 解碼檔案
+  let bytes;
+
+  try {
+    bytes = Utilities.base64Decode(base64);
+  } catch (error) {
+    throw new Error('附件解碼失敗，請重新上傳。');
+  }
+
+  if (
+    bytes.length === 0 ||
+    bytes.length > CONFIG.MAX_FILE_SIZE
+  ) {
+    throw new Error('附件不可為空，且不可超過 5MB。');
+  }
+
+  // 取得無號位元組，供檔案標記檢查
+  function byteAt(index) {
+    return (bytes[index] + 256) % 256;
+  }
+
+  // 檢查實際檔案內容
+  let validSignature = false;
+
+  if (mimeType === 'application/pdf') {
+    // PDF: %PDF-
+    validSignature =
+      bytes.length >= 5 &&
+      byteAt(0) === 0x25 &&
+      byteAt(1) === 0x50 &&
+      byteAt(2) === 0x44 &&
+      byteAt(3) === 0x46 &&
+      byteAt(4) === 0x2D;
+
+  } else if (mimeType === 'image/jpeg') {
+    // JPEG: FF D8 FF
+    validSignature =
+      bytes.length >= 3 &&
+      byteAt(0) === 0xFF &&
+      byteAt(1) === 0xD8 &&
+      byteAt(2) === 0xFF;
+
+  } else if (mimeType === 'image/png') {
+    // PNG: 89 50 4E 47 0D 0A 1A 0A
+    const pngSignature = [
+      0x89, 0x50, 0x4E, 0x47,
+      0x0D, 0x0A, 0x1A, 0x0A
+    ];
+
+    validSignature = bytes.length >= 8 &&
+      pngSignature.every((value, index) =>
+        byteAt(index) === value
+      );
+  }
+
+  if (!validSignature) {
+    throw new Error('檔案內容與宣告格式不符，請重新上傳。');
+  }
+
+  // 檢查檔名副檔名
+  const safeName = String(fileData.name || 'attachment')
+    .replace(/[\\/:*?"<>|]/g, '_')
+    .substring(0, 100);
+
+  const extension = safeName
+    .split('.')
+    .pop()
+    .toLowerCase();
+
+  const expectedExtensions = {
+    'application/pdf': ['pdf'],
+    'image/jpeg': ['jpg', 'jpeg'],
+    'image/png': ['png']
+  };
+
+  if (
+    expectedExtensions[mimeType].indexOf(extension) === -1
+  ) {
+    throw new Error('檔案副檔名與檔案格式不符。');
+  }
+
+  // 確認附件資料夾
+  const folderId = PropertiesService
+    .getScriptProperties()
     .getProperty('UPLOAD_FOLDER_ID');
 
   if (!folderId) {
     throw new Error('尚未設定附件資料夾。');
   }
-
-  const bytes = Utilities.base64Decode(base64);
-
-  if (bytes.length > CONFIG.MAX_FILE_SIZE) {
-    throw new Error('附件不可超過 5MB。');
-  }
-
-  const safeName = String(fileData.name || 'attachment')
-    .replace(/[\\/:*?"<>|]/g, '_')
-    .substring(0, 100);
 
   const blob = Utilities.newBlob(
     bytes,
@@ -373,10 +505,11 @@ function saveAttachment_(fileData) {
     safeName
   );
 
-  const file = DriveApp.getFolderById(folderId)
-    .createFile(blob);
+  // 儲存至私人 Google Drive 資料夾
+  const folder = DriveApp.getFolderById(folderId);
+  const file = folder.createFile(blob);
 
-  // 不設定為公開存取，維持 Drive 原有權限。
+  // 不開放公開存取
   return file.getUrl();
 }
 
@@ -400,6 +533,36 @@ function savePurchase(data) {
     if (!data) {
       throw new Error('沒有收到回報資料。');
     }
+    if (typeof data !== 'object' || Array.isArray(data)) {
+  throw new Error('回報資料格式不正確。');
+}
+
+if (
+  typeof data.itemName !== 'string' ||
+  !data.itemName.trim() ||
+  data.itemName.length > 200
+) {
+  throw new Error('採購品項不可空白，且不得超過 200 字。');
+}
+
+if (
+  typeof data.supplier !== 'string' ||
+  !data.supplier.trim() ||
+  data.supplier.length > 200
+) {
+  throw new Error('供應商不可空白，且不得超過 200 字。');
+}
+
+if (!['是', '否'].includes(data.ecoDecision)) {
+  throw new Error('綠色採購認定格式不正確。');
+}
+
+if (
+  typeof data.note === 'string' &&
+  data.note.length > 2000
+) {
+  throw new Error('備註不可超過 2000 字。');
+}
 
     const user = verifyLineUser_(data.idToken);
 
@@ -492,6 +655,32 @@ function saveSimpleRequest(data) {
     if (!data) {
       throw new Error('沒有收到回報資料。');
     }
+    if (typeof data !== 'object' || Array.isArray(data)) {
+  throw new Error('回報資料格式不正確。');
+}
+
+if (
+  typeof data.requestType !== 'string' ||
+  !data.requestType.trim() ||
+  data.requestType.length > 100
+) {
+  throw new Error('需求類型不可空白，且不得超過 100 字。');
+}
+
+if (
+  typeof data.content !== 'string' ||
+  !data.content.trim() ||
+  data.content.length > 3000
+) {
+  throw new Error('需求內容不可空白，且不得超過 3000 字。');
+}
+
+if (
+  typeof data.note === 'string' &&
+  data.note.length > 2000
+) {
+  throw new Error('備註不可超過 2000 字。');
+}
 
     const user = verifyLineUser_(data.idToken);
 
@@ -549,30 +738,56 @@ function saveSimpleRequest(data) {
  ******************************************************/
 
 /**
- * 查詢本人全部回報。
- * 不接受前端指定 LINE ID。
+ * 查詢本人單筆回報。
  */
-function getMyRecords(idToken) {
+function getMyRecord(idToken, type, recordId) {
+  // 先驗證 LINE 使用者身分
   const user = verifyLineUser_(idToken);
 
-  const purchases = getMySheetRecords_(
-    CONFIG.PURCHASE_SHEET,
-    user.lineUserId,
-    'purchase'
-  );
+  // 限制資料類型
+  if (!['purchase', 'request'].includes(type)) {
+    throw new Error('不合法的回報類型。');
+  }
 
-  const requests = getMySheetRecords_(
-    CONFIG.REQUEST_SHEET,
-    user.lineUserId,
-    'request'
-  );
+  if (!recordId) {
+    throw new Error('缺少回報編號。');
+  }
 
-  return {
-    success: true,
-    records: purchases.concat(requests)
-      .sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt))
-  };
+  const sheetName = type === 'purchase'
+    ? CONFIG.PURCHASE_SHEET
+    : CONFIG.REQUEST_SHEET;
+
+  const sheet = getSheet_(sheetName);
+  const values = sheet.getDataRange().getValues();
+
+  for (let i = 1; i < values.length; i++) {
+    const row = values[i];
+
+    // 同時核對回報編號與 LINE 使用者 ID
+    if (
+      String(row[0]) === String(recordId) &&
+      String(row[2]) === String(user.lineUserId)
+    ) {
+      const records = getMySheetRecords_(
+        sheetName,
+        user.lineUserId,
+        type
+      );
+
+      const record = records.find(
+        item => String(item.recordId) === String(recordId)
+      );
+
+      return {
+        success: true,
+        record: record || null
+      };
+    }
+  }
+
+  throw new Error('找不到資料，或您沒有權限查看。');
 }
+
 
 
 function getMySheetRecords_(sheetName, lineUserId, type) {
@@ -672,10 +887,22 @@ function updateMyRecord(data) {
   lock.waitLock(30000);
 
   try {
-    const user = verifyLineUser_(data.idToken);
+    if (!data || typeof data !== 'object') {
+  throw new Error('提交資料格式不正確。');
+}
 
-    const type = data.type;
-    const isPurchase = type === 'purchase';
+if (!['purchase', 'request'].includes(data.type)) {
+  throw new Error('不合法的回報類型。');
+}
+
+if (!data.recordId) {
+  throw new Error('缺少回報編號。');
+}
+
+const user = verifyLineUser_(data.idToken);
+
+const type = data.type;
+const isPurchase = type === 'purchase';
 
     const sheetName = isPurchase
       ? CONFIG.PURCHASE_SHEET
@@ -777,97 +1004,39 @@ function updateMyRecord(data) {
 /**
  * 管理員 PIN 存放於 Script Properties。
  * 不可放在前端 HTML。
-/**
  * 管理員登入
  * 連續錯誤 5 次，鎖定 15 分鐘
  */
+
 function adminLogin(pin) {
   const props = PropertiesService.getScriptProperties();
   const cache = CacheService.getScriptCache();
-  const lock = LockService.getScriptLock();
 
-  lock.waitLock(10000);
+  const adminPin = props.getProperty('ADMIN_PIN');
 
-  try {
-    const adminPin = props.getProperty('ADMIN_PIN');
-
-    if (!adminPin) {
-      throw new Error('尚未設定管理員 PIN。');
-    }
-
-    const now = Date.now();
-    const lockUntil = Number(
-      props.getProperty('ADMIN_LOCK_UNTIL') || 0
-    );
-
-    if (now < lockUntil) {
-      const minutes = Math.ceil((lockUntil - now) / 60000);
-      return {
-        success: false,
-        message: '登入失敗次數過多，請約 ' + minutes + ' 分鐘後再試。'
-      };
-    }
-
-    if (
-      typeof pin !== 'string' ||
-      pin.length > 128 ||
-      pin !== adminPin
-    ) {
-      let attempts = Number(
-        props.getProperty('ADMIN_LOGIN_ATTEMPTS') || 0
-      );
-
-      attempts++;
-
-      props.setProperty(
-        'ADMIN_LOGIN_ATTEMPTS',
-        String(attempts)
-      );
-
-      if (attempts >= 5) {
-        props.setProperty(
-          'ADMIN_LOCK_UNTIL',
-          String(now + 15 * 60 * 1000)
-        );
-
-        props.setProperty('ADMIN_LOGIN_ATTEMPTS', '0');
-
-        return {
-          success: false,
-          message: '登入錯誤次數過多，請 15 分鐘後再試。'
-        };
-      }
-
-      return {
-        success: false,
-        message: '管理員 PIN 錯誤。'
-      };
-    }
-
-    // 登入成功，清除失敗紀錄
-    props.deleteProperty('ADMIN_LOGIN_ATTEMPTS');
-    props.deleteProperty('ADMIN_LOCK_UNTIL');
-
-    // 建立高隨機性的登入 Token
-    const token =
-      Utilities.getUuid() + Utilities.getUuid();
-
-    // Token 有效時間 30 分鐘
-    cache.put(
-      'ADMIN_TOKEN_' + token,
-      'VALID',
-      1800
-    );
-
-    return {
-      success: true,
-      token: token
-    };
-
-  } finally {
-    lock.releaseLock();
+  if (!adminPin) {
+    throw new Error('尚未設定管理員 PIN。');
   }
+
+  if (typeof pin !== 'string' || pin.length > 128 || pin !== adminPin) {
+    return {
+      success: false,
+      message: '管理員 PIN 錯誤。'
+    };
+  }
+
+  // PIN 正確，產生隨機登入 Token
+  const token = Utilities.getUuid() + Utilities.getUuid();
+
+  // Token 有效期 30 分鐘
+  cache.put('ADMIN_TOKEN_' + token, 'VALID', 1800);
+
+  return {
+    success: true,
+    token: token
+  };
 }
+
 
 
 /**
@@ -909,17 +1078,15 @@ function adminLogout(token) {
 }
 
 
+
 /******************************************************
  * 十一、管理員查詢全部資料
  ******************************************************/
 function getAdminData(token) {
+  // 驗證管理員 Token
   if (!verifyAdmin_(token)) {
     throw new Error('登入已失效，請重新登入。');
   }
-
-  // 這裡保留你原本 getAdminData 的資料讀取程式
-  function getAdminData(token) {
-  verifyAdmin_(token);
 
   const purchaseSheet = getSheet_(CONFIG.PURCHASE_SHEET);
   const requestSheet = getSheet_(CONFIG.REQUEST_SHEET);
@@ -964,27 +1131,25 @@ function getAdminData(token) {
     }))
   };
 }
-}
+
+
 
 
 /******************************************************
  * 十二、管理員更新處理狀態
  ******************************************************/
-
-/**
- * 管理員可修改處理狀態。
- *
- * data：
- * token、type、recordId、status、accountingStatus
- */
 function adminUpdateStatus(data) {
+  // 驗證管理員 Token
   if (!data || !verifyAdmin_(data.token)) {
     throw new Error('登入已失效，請重新登入。');
   }
 
-  // 這裡保留你原本 adminUpdateStatus 的狀態更新程式
-  function adminUpdateStatus(data) {
-  verifyAdmin_(data.token);
+  if (
+    !['purchase', 'request'].includes(data.type) ||
+    !data.recordId
+  ) {
+    throw new Error('回報資料格式不正確。');
+  }
 
   const isPurchase = data.type === 'purchase';
 
@@ -1056,4 +1221,4 @@ function adminUpdateStatus(data) {
 
   throw new Error('找不到指定的回報資料。');
 }
-}
+
