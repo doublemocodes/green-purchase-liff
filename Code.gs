@@ -1,19 +1,12 @@
-
 /******************************************************
  * 🌱 綠色採購回報管理系統
  * Backend: Google Apps Script
  *
- * 使用服務：
- * - Google Sheets：回報資料
- * - Google Drive：附件儲存
- * - LINE LIFF：使用者登入
- *
- * 安全原則：
- * - 必須通過 LINE ID Token 驗證
+ * C 方案：
  * - 任何取得 LIFF 連結的人均可登入及提交
+ * - 必須通過 LINE ID Token 驗證
  * - 填報人只能讀取及修改自己的資料
- * - 管理員須使用獨立 PIN 登入
- * - 管理員登入設有失敗次數限制
+ * - 管理員使用獨立 PIN 登入
  ******************************************************/
 
 /******************************************************
@@ -73,6 +66,10 @@ const ADMIN_LOGIN_LOCK_SECONDS = 15 * 60;
  * 二、系統初始化
  ******************************************************/
 
+/**
+ * 第一次使用時手動執行 setupSystem()。
+ * 會建立資料試算表、工作表及附件資料夾。
+ */
 function setupSystem() {
   const props = PropertiesService.getScriptProperties();
 
@@ -100,7 +97,10 @@ function setupSystem() {
 
   let folderId = props.getProperty('UPLOAD_FOLDER_ID');
 
-  if (!folderId) {
+  if (folderId) {
+    // 確認資料夾仍存在且目前帳號有權限存取
+    DriveApp.getFolderById(folderId);
+  } else {
     const folder = DriveApp.createFolder('綠色採購回報附件');
     folderId = folder.getId();
     props.setProperty('UPLOAD_FOLDER_ID', folderId);
@@ -118,6 +118,10 @@ function setupSystem() {
 }
 
 
+/**
+ * 建立工作表，或檢查既有工作表欄位。
+ * 不會覆蓋既有資料。
+ */
 function createSheetIfNeeded_(spreadsheet, sheetName, headers) {
   let sheet = spreadsheet.getSheetByName(sheetName);
 
@@ -133,6 +137,24 @@ function createSheetIfNeeded_(spreadsheet, sheetName, headers) {
 
     sheet.getRange(1, 1, 1, headers.length)
       .setFontWeight('bold');
+
+    return sheet;
+  }
+
+  const existingHeaders = sheet
+    .getRange(1, 1, 1, headers.length)
+    .getDisplayValues()[0];
+
+  const matches = headers.every(
+    (header, index) => existingHeaders[index] === header
+  );
+
+  if (!matches) {
+    throw new Error(
+      '工作表「' + sheetName +
+      '」的欄位名稱與系統設定不一致。' +
+      '為避免影響既有資料，系統已停止初始化。'
+    );
   }
 
   return sheet;
@@ -173,7 +195,7 @@ function include(filename) {
  * SPREADSHEET_ID
  * UPLOAD_FOLDER_ID
  * ADMIN_PIN
- * ADMIN_EMAILS
+ * ADMIN_EMAILS（選填）
  *
  * 本系統採用 C 方案，不使用員工白名單。
  ******************************************************/
@@ -243,7 +265,7 @@ function verifyLineUser_(idToken) {
       typeof claims.name === 'string' &&
       claims.name.trim()
     )
-      ? claims.name.trim()
+      ? claims.name.trim().substring(0, 100)
       : 'LINE 使用者'
   };
 }
@@ -264,9 +286,6 @@ function getCurrentUser(idToken) {
  * 五、共用工具
  ******************************************************/
 
-/**
- * 將 Google Sheets 日期轉成前端可接收的字串。
- */
 function formatDateForClient_(value) {
   if (value instanceof Date) {
     return Utilities.formatDate(
@@ -315,6 +334,70 @@ function createRecordId_(prefix) {
 }
 
 
+/**
+ * 限制文字欄位長度及型別。
+ */
+function validateText_(value, fieldName, maxLength, required) {
+  if (value === undefined || value === null) {
+    value = '';
+  }
+
+  if (typeof value !== 'string') {
+    throw new Error(fieldName + '格式不正確。');
+  }
+
+  const text = value.trim();
+
+  if (required && !text) {
+    throw new Error(fieldName + '不可空白。');
+  }
+
+  if (text.length > maxLength) {
+    throw new Error(fieldName + '不得超過 ' + maxLength + ' 字。');
+  }
+
+  return text;
+}
+
+
+/**
+ * 檢查日期欄位。
+ * 接受 YYYY-MM-DD 格式，空白則回傳空字串。
+ */
+function validateDate_(value, fieldName) {
+  if (value === undefined || value === null || value === '') {
+    return '';
+  }
+
+  if (typeof value !== 'string') {
+    throw new Error(fieldName + '格式不正確。');
+  }
+
+  const text = value.trim();
+
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(text)) {
+    throw new Error(fieldName + '格式不正確。');
+  }
+
+  const parts = text.split('-').map(Number);
+  const date = new Date(parts[0], parts[1] - 1, parts[2]);
+
+  if (
+    date.getFullYear() !== parts[0] ||
+    date.getMonth() !== parts[1] - 1 ||
+    date.getDate() !== parts[2]
+  ) {
+    throw new Error(fieldName + '不是有效日期。');
+  }
+
+  return text;
+}
+
+
+/**
+ * 管理員通知。
+ * ADMIN_EMAILS 可使用逗號、分號或換行分隔多個 Email。
+ */
 function sendAdminNotification_(subject, body) {
   const emails = PropertiesService.getScriptProperties()
     .getProperty('ADMIN_EMAILS');
@@ -361,6 +444,19 @@ function sendAdminNotification_(subject, body) {
  * 六、附件上傳
  ******************************************************/
 
+/**
+ * 接收前端附件：
+ * {
+ *   name: 'file.pdf',
+ *   mimeType: 'application/pdf',
+ *   data: 'base64...'
+ * }
+ *
+ * 限制：
+ * - PDF、JPG、PNG
+ * - 最大 5MB
+ * - 檢查實際檔案簽章
+ */
 function saveAttachment_(fileData) {
   if (!fileData) {
     return '';
@@ -496,6 +592,7 @@ function saveAttachment_(fileData) {
   const folder = DriveApp.getFolderById(folderId);
   const file = folder.createFile(blob);
 
+  // 不自動將附件設為公開，維持 Drive 原有存取權限。
   return file.getUrl();
 }
 
@@ -514,35 +611,41 @@ function savePurchase(data) {
       throw new Error('回報資料格式不正確。');
     }
 
-    if (
-      typeof data.itemName !== 'string' ||
-      !data.itemName.trim() ||
-      data.itemName.length > 200
-    ) {
-      throw new Error('採購品項不可空白，且不得超過 200 字。');
-    }
+    const itemName = validateText_(
+      data.itemName,
+      '採購品項',
+      200,
+      true
+    );
 
-    if (
-      typeof data.supplier !== 'string' ||
-      !data.supplier.trim() ||
-      data.supplier.length > 200
-    ) {
-      throw new Error('供應商不可空白，且不得超過 200 字。');
-    }
+    const supplier = validateText_(
+      data.supplier,
+      '供應商',
+      200,
+      true
+    );
+
+    const department = validateText_(
+      data.department,
+      '部門',
+      100,
+      false
+    );
+
+    const purchaseDate = validateDate_(
+      data.purchaseDate,
+      '採購日期'
+    );
+
+    const note = validateText_(
+      data.note,
+      '備註',
+      2000,
+      false
+    );
 
     if (!['是', '否'].includes(data.ecoDecision)) {
       throw new Error('綠色採購認定格式不正確。');
-    }
-
-    if (
-      data.note !== undefined &&
-      data.note !== null &&
-      (
-        typeof data.note !== 'string' ||
-        data.note.length > 2000
-      )
-    ) {
-      throw new Error('備註格式不正確，且不得超過 2000 字。');
     }
 
     const user = verifyLineUser_(data.idToken);
@@ -559,15 +662,15 @@ function savePurchase(data) {
       throw new Error('採購金額格式不正確。');
     }
 
-    if (
-      data.ecoDecision === '是' &&
-      (
-        typeof data.ecoType !== 'string' ||
-        !data.ecoType.trim() ||
-        data.ecoType.length > 100
-      )
-    ) {
-      throw new Error('請選擇正確的綠色採購類型。');
+    let ecoType = '';
+
+    if (data.ecoDecision === '是') {
+      ecoType = validateText_(
+        data.ecoType,
+        '綠色採購類型',
+        100,
+        true
+      );
     }
 
     const attachmentUrl = saveAttachment_(data.attachment);
@@ -580,14 +683,14 @@ function savePurchase(data) {
       now,
       user.lineUserId,
       user.name,
-      data.department || '',
-      data.purchaseDate || '',
-      data.supplier.trim(),
-      data.itemName.trim(),
+      department,
+      purchaseDate,
+      supplier,
+      itemName,
       amount,
       data.ecoDecision,
-      data.ecoDecision === '是' ? data.ecoType.trim() : '',
-      data.note || '',
+      ecoType,
+      note,
       attachmentUrl,
       '待處理',
       '待會計認定',
@@ -613,8 +716,8 @@ function savePurchase(data) {
         '',
         '回報編號：' + recordId,
         '填報人：' + user.name,
-        '品項：' + data.itemName,
-        '供應商：' + data.supplier,
+        '品項：' + itemName,
+        '供應商：' + supplier,
         '金額：' + amount,
         '請登入管理後台查看。'
       ].join('\n')
@@ -647,32 +750,33 @@ function saveSimpleRequest(data) {
       throw new Error('回報資料格式不正確。');
     }
 
-    if (
-      typeof data.requestType !== 'string' ||
-      !data.requestType.trim() ||
-      data.requestType.length > 100
-    ) {
-      throw new Error('需求類型不可空白，且不得超過 100 字。');
-    }
+    const requestType = validateText_(
+      data.requestType,
+      '需求類型',
+      100,
+      true
+    );
 
-    if (
-      typeof data.content !== 'string' ||
-      !data.content.trim() ||
-      data.content.length > 3000
-    ) {
-      throw new Error('需求內容不可空白，且不得超過 3000 字。');
-    }
+    const content = validateText_(
+      data.content,
+      '需求內容',
+      3000,
+      true
+    );
 
-    if (
-      data.note !== undefined &&
-      data.note !== null &&
-      (
-        typeof data.note !== 'string' ||
-        data.note.length > 2000
-      )
-    ) {
-      throw new Error('備註格式不正確，且不得超過 2000 字。');
-    }
+    const department = validateText_(
+      data.department,
+      '部門',
+      100,
+      false
+    );
+
+    const note = validateText_(
+      data.note,
+      '備註',
+      2000,
+      false
+    );
 
     const user = verifyLineUser_(data.idToken);
     const attachmentUrl = saveAttachment_(data.attachment);
@@ -686,10 +790,10 @@ function saveSimpleRequest(data) {
       now,
       user.lineUserId,
       user.name,
-      data.department || '',
-      data.requestType.trim(),
-      data.content.trim(),
-      data.note || '',
+      department,
+      requestType,
+      content,
+      note,
       attachmentUrl,
       '待處理',
       now
@@ -714,8 +818,8 @@ function saveSimpleRequest(data) {
         '',
         '回報編號：' + recordId,
         '填報人：' + user.name,
-        '需求類型：' + data.requestType,
-        '需求內容：' + data.content,
+        '需求類型：' + requestType,
+        '需求內容：' + content,
         '請登入管理後台查看。'
       ].join('\n')
     );
@@ -826,10 +930,10 @@ function getMySheetRecords_(sheetName, lineUserId, type) {
       if (type === 'purchase') {
         return {
           type: 'purchase',
-          recordId: row[0],
+          recordId: String(row[0]),
           createdAt: formatDateForClient_(row[1]),
           department: row[4],
-          purchaseDate: row[5],
+          purchaseDate: formatDateForClient_(row[5]),
           supplier: row[6],
           itemName: row[7],
           amount: row[8],
@@ -844,7 +948,7 @@ function getMySheetRecords_(sheetName, lineUserId, type) {
 
       return {
         type: 'request',
-        recordId: row[0],
+        recordId: String(row[0]),
         createdAt: formatDateForClient_(row[1]),
         department: row[4],
         requestType: row[5],
@@ -889,24 +993,10 @@ function updateMyRecord(data) {
   const user = verifyLineUser_(data.idToken);
   const isPurchase = data.type === 'purchase';
 
+  let fields;
+
   if (isPurchase) {
     const amount = Number(data.amount);
-
-    if (
-      typeof data.itemName !== 'string' ||
-      !data.itemName.trim() ||
-      data.itemName.length > 200
-    ) {
-      throw new Error('採購品項不可空白，且不得超過 200 字。');
-    }
-
-    if (
-      typeof data.supplier !== 'string' ||
-      !data.supplier.trim() ||
-      data.supplier.length > 200
-    ) {
-      throw new Error('供應商不可空白，且不得超過 200 字。');
-    }
 
     if (
       data.amount === '' ||
@@ -923,55 +1013,26 @@ function updateMyRecord(data) {
       throw new Error('綠色採購認定格式不正確。');
     }
 
-    if (
-      data.ecoDecision === '是' &&
-      (
-        typeof data.ecoType !== 'string' ||
-        !data.ecoType.trim() ||
-        data.ecoType.length > 100
-      )
-    ) {
-      throw new Error('請選擇正確的綠色採購類型。');
-    }
-
-    if (
-      data.note !== undefined &&
-      data.note !== null &&
-      (
-        typeof data.note !== 'string' ||
-        data.note.length > 2000
-      )
-    ) {
-      throw new Error('備註格式不正確，且不得超過 2000 字。');
-    }
+    fields = {
+      department: validateText_(data.department, '部門', 100, false),
+      purchaseDate: validateDate_(data.purchaseDate, '採購日期'),
+      supplier: validateText_(data.supplier, '供應商', 200, true),
+      itemName: validateText_(data.itemName, '採購品項', 200, true),
+      amount: amount,
+      ecoDecision: data.ecoDecision,
+      ecoType: data.ecoDecision === '是'
+        ? validateText_(data.ecoType, '綠色採購類型', 100, true)
+        : '',
+      note: validateText_(data.note, '備註', 2000, false)
+    };
 
   } else {
-    if (
-      typeof data.requestType !== 'string' ||
-      !data.requestType.trim() ||
-      data.requestType.length > 100
-    ) {
-      throw new Error('需求類型不可空白，且不得超過 100 字。');
-    }
-
-    if (
-      typeof data.content !== 'string' ||
-      !data.content.trim() ||
-      data.content.length > 3000
-    ) {
-      throw new Error('需求內容不可空白，且不得超過 3000 字。');
-    }
-
-    if (
-      data.note !== undefined &&
-      data.note !== null &&
-      (
-        typeof data.note !== 'string' ||
-        data.note.length > 2000
-      )
-    ) {
-      throw new Error('備註格式不正確，且不得超過 2000 字。');
-    }
+    fields = {
+      department: validateText_(data.department, '部門', 100, false),
+      requestType: validateText_(data.requestType, '需求類型', 100, true),
+      content: validateText_(data.content, '需求內容', 3000, true),
+      note: validateText_(data.note, '備註', 2000, false)
+    };
   }
 
   const sheetName = isPurchase
@@ -979,43 +1040,6 @@ function updateMyRecord(data) {
     : CONFIG.REQUEST_SHEET;
 
   const sheet = getSheet_(sheetName);
-
-  let oldRow;
-  let targetRow = -1;
-
-  const firstLock = LockService.getScriptLock();
-
-  if (!firstLock.tryLock(10000)) {
-    throw new Error('系統忙碌中，請稍後再試。');
-  }
-
-  try {
-    const values = sheet.getDataRange().getValues();
-
-    for (let i = 1; i < values.length; i++) {
-      if (
-        String(values[i][0]) === data.recordId &&
-        String(values[i][2]) === user.lineUserId
-      ) {
-        targetRow = i + 1;
-        oldRow = values[i];
-        break;
-      }
-    }
-  } finally {
-    firstLock.releaseLock();
-  }
-
-  if (targetRow === -1) {
-    throw new Error('找不到資料，或您沒有修改權限。');
-  }
-
-  let attachmentUrl = isPurchase ? oldRow[12] : oldRow[8];
-
-  if (data.attachment && data.attachment.data) {
-    attachmentUrl = saveAttachment_(data.attachment);
-  }
-
   const lock = LockService.getScriptLock();
 
   if (!lock.tryLock(10000)) {
@@ -1025,13 +1049,16 @@ function updateMyRecord(data) {
   try {
     const values = sheet.getDataRange().getValues();
     let currentRow = -1;
+    let oldRow;
 
+    // 在鎖定期間確認資料擁有權並取得原始附件。
     for (let i = 1; i < values.length; i++) {
       if (
         String(values[i][0]) === data.recordId &&
         String(values[i][2]) === user.lineUserId
       ) {
         currentRow = i + 1;
+        oldRow = values[i];
         break;
       }
     }
@@ -1040,18 +1067,23 @@ function updateMyRecord(data) {
       throw new Error('找不到資料，或您沒有修改權限。');
     }
 
-    if (isPurchase) {
-      const amount = Number(data.amount);
+    let attachmentUrl = isPurchase ? oldRow[12] : oldRow[8];
 
+    // 如有新附件，先儲存新附件，再更新資料列。
+    if (data.attachment && data.attachment.data) {
+      attachmentUrl = saveAttachment_(data.attachment);
+    }
+
+    if (isPurchase) {
       sheet.getRange(currentRow, 5, 1, 9).setValues([[
-        data.department || '',
-        data.purchaseDate || '',
-        data.supplier.trim(),
-        data.itemName.trim(),
-        amount,
-        data.ecoDecision,
-        data.ecoDecision === '是' ? data.ecoType.trim() : '',
-        data.note || '',
+        fields.department,
+        fields.purchaseDate,
+        fields.supplier,
+        fields.itemName,
+        fields.amount,
+        fields.ecoDecision,
+        fields.ecoType,
+        fields.note,
         attachmentUrl
       ]]);
 
@@ -1059,10 +1091,10 @@ function updateMyRecord(data) {
 
     } else {
       sheet.getRange(currentRow, 5, 1, 5).setValues([[
-        data.department || '',
-        data.requestType.trim(),
-        data.content.trim(),
-        data.note || '',
+        fields.department,
+        fields.requestType,
+        fields.content,
+        fields.note,
         attachmentUrl
       ]]);
 
@@ -1083,10 +1115,9 @@ function updateMyRecord(data) {
 /******************************************************
  * 十一、管理員登入
  *
- * 安全機制：
- * - PIN 不正確累積 5 次，暫停登入 15 分鐘
+ * - PIN 錯誤累積 5 次，暫停登入 15 分鐘
  * - 登入成功後清除失敗紀錄
- * - 管理員 Token 有效期限為 30 分鐘
+ * - 管理員 Token 有效期限 30 分鐘
  ******************************************************/
 
 function adminLogin(pin) {
@@ -1099,6 +1130,7 @@ function adminLogin(pin) {
 
   if (
     typeof pin !== 'string' ||
+    !pin ||
     pin.length > 128
   ) {
     return {
@@ -1242,38 +1274,42 @@ function getAdminData(token) {
   return {
     success: true,
 
-    purchases: purchases.slice(1).map((row, index) => ({
-      rowNumber: index + 2,
-      recordId: row[0],
-      createdAt: formatDateForClient_(row[1]),
-      lineUserId: row[2],
-      name: row[3],
-      department: row[4],
-      purchaseDate: row[5],
-      supplier: row[6],
-      itemName: row[7],
-      amount: row[8],
-      ecoDecision: row[9],
-      ecoType: row[10],
-      note: row[11],
-      attachmentUrl: row[12],
-      status: row[13],
-      accountingStatus: row[14]
-    })),
+    purchases: purchases.slice(1)
+      .filter(row => row[0] !== '')
+      .map((row, index) => ({
+        rowNumber: index + 2,
+        recordId: String(row[0]),
+        createdAt: formatDateForClient_(row[1]),
+        lineUserId: row[2],
+        name: row[3],
+        department: row[4],
+        purchaseDate: formatDateForClient_(row[5]),
+        supplier: row[6],
+        itemName: row[7],
+        amount: row[8],
+        ecoDecision: row[9],
+        ecoType: row[10],
+        note: row[11],
+        attachmentUrl: row[12],
+        status: row[13],
+        accountingStatus: row[14]
+      })),
 
-    requests: requests.slice(1).map((row, index) => ({
-      rowNumber: index + 2,
-      recordId: row[0],
-      createdAt: formatDateForClient_(row[1]),
-      lineUserId: row[2],
-      name: row[3],
-      department: row[4],
-      requestType: row[5],
-      content: row[6],
-      note: row[7],
-      attachmentUrl: row[8],
-      status: row[9]
-    }))
+    requests: requests.slice(1)
+      .filter(row => row[0] !== '')
+      .map((row, index) => ({
+        rowNumber: index + 2,
+        recordId: String(row[0]),
+        createdAt: formatDateForClient_(row[1]),
+        lineUserId: row[2],
+        name: row[3],
+        department: row[4],
+        requestType: row[5],
+        content: row[6],
+        note: row[7],
+        attachmentUrl: row[8],
+        status: row[9]
+      }))
   };
 }
 
@@ -1335,6 +1371,11 @@ function adminUpdateStatus(data) {
   }
 
   try {
+    // 取得鎖後再次檢查 Token。
+    if (!verifyAdmin_(data.token)) {
+      throw new Error('登入已失效，請重新登入。');
+    }
+
     const sheet = getSheet_(
       isPurchase
         ? CONFIG.PURCHASE_SHEET
