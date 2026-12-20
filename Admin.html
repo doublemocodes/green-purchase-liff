@@ -271,12 +271,14 @@ let adminData = {
  * 登入
  ******************************************************/
 
+
 document.getElementById('loginForm')
   .addEventListener('submit', async function(event) {
     event.preventDefault();
 
     const button = document.getElementById('loginButton');
-    const pin = document.getElementById('adminPin').value;
+    const pinInput = document.getElementById('adminPin');
+    const pin = pinInput.value;
 
     try {
       button.disabled = true;
@@ -284,14 +286,26 @@ document.getElementById('loginForm')
 
       const result = await serverCall('adminLogin', pin);
 
+      // 必須確認後端明確回傳成功
+      if (!result || result.success !== true || !result.token) {
+        showToast(
+          result?.message || '管理員登入失敗。'
+        );
+        pinInput.value = '';
+        return;
+      }
+
+      // 保存管理員 Token
       adminToken = result.token;
+      pinInput.value = '';
 
       document.getElementById('loginView').hidden = true;
       document.getElementById('adminView').hidden = false;
+
       document.getElementById('adminStatus').textContent =
         '管理員已登入';
 
-      showToast(result.message);
+      showToast('登入成功，歡迎使用管理後台。');
 
       await loadAdminData();
 
@@ -309,7 +323,11 @@ document.getElementById('loginForm')
  * 登出
  ******************************************************/
 
-function logoutAdmin() {
+
+async function logoutAdmin() {
+  const token = adminToken;
+
+  // 先清除前端登入狀態
   adminToken = '';
 
   adminData = {
@@ -320,8 +338,20 @@ function logoutAdmin() {
   document.getElementById('adminView').hidden = true;
   document.getElementById('loginView').hidden = false;
   document.getElementById('adminPin').value = '';
+
   document.getElementById('adminStatus').textContent =
     '管理員尚未登入';
+
+  closeDetail();
+
+  // 通知後端撤銷 Token
+  if (token) {
+    try {
+      await serverCall('adminLogout', token);
+    } catch (error) {
+      console.error('後端登出通知失敗', error);
+    }
+  }
 
   showToast('已登出管理後台。');
 }
