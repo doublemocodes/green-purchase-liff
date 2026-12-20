@@ -777,47 +777,133 @@ function updateMyRecord(data) {
 /**
  * 管理員 PIN 存放於 Script Properties。
  * 不可放在前端 HTML。
+/**
+ * 管理員登入
+ * 連續錯誤 5 次，鎖定 15 分鐘
  */
 function adminLogin(pin) {
   const props = PropertiesService.getScriptProperties();
-  const savedPin = props.getProperty('ADMIN_PIN');
+  const cache = CacheService.getScriptCache();
+  const lock = LockService.getScriptLock();
 
-  if (!savedPin) {
-    throw new Error('尚未設定管理員 PIN。');
+  lock.waitLock(10000);
+
+  try {
+    const adminPin = props.getProperty('ADMIN_PIN');
+
+    if (!adminPin) {
+      throw new Error('尚未設定管理員 PIN。');
+    }
+
+    const now = Date.now();
+    const lockUntil = Number(
+      props.getProperty('ADMIN_LOCK_UNTIL') || 0
+    );
+
+    if (now < lockUntil) {
+      const minutes = Math.ceil((lockUntil - now) / 60000);
+      return {
+        success: false,
+        message: '登入失敗次數過多，請約 ' + minutes + ' 分鐘後再試。'
+      };
+    }
+
+    if (
+      typeof pin !== 'string' ||
+      pin.length > 128 ||
+      pin !== adminPin
+    ) {
+      let attempts = Number(
+        props.getProperty('ADMIN_LOGIN_ATTEMPTS') || 0
+      );
+
+      attempts++;
+
+      props.setProperty(
+        'ADMIN_LOGIN_ATTEMPTS',
+        String(attempts)
+      );
+
+      if (attempts >= 5) {
+        props.setProperty(
+          'ADMIN_LOCK_UNTIL',
+          String(now + 15 * 60 * 1000)
+        );
+
+        props.setProperty('ADMIN_LOGIN_ATTEMPTS', '0');
+
+        return {
+          success: false,
+          message: '登入錯誤次數過多，請 15 分鐘後再試。'
+        };
+      }
+
+      return {
+        success: false,
+        message: '管理員 PIN 錯誤。'
+      };
+    }
+
+    // 登入成功，清除失敗紀錄
+    props.deleteProperty('ADMIN_LOGIN_ATTEMPTS');
+    props.deleteProperty('ADMIN_LOCK_UNTIL');
+
+    // 建立高隨機性的登入 Token
+    const token =
+      Utilities.getUuid() + Utilities.getUuid();
+
+    // Token 有效時間 30 分鐘
+    cache.put(
+      'ADMIN_TOKEN_' + token,
+      'VALID',
+      1800
+    );
+
+    return {
+      success: true,
+      token: token
+    };
+
+  } finally {
+    lock.releaseLock();
   }
-
-  if (!pin || String(pin) !== String(savedPin)) {
-    throw new Error('管理員 PIN 不正確。');
-  }
-
-  const token = Utilities.getUuid() +
-    Utilities.getUuid();
-
-  CacheService.getScriptCache().put(
-    'ADMIN_' + token,
-    'authorized',
-    CONFIG.ADMIN_CACHE_SECONDS
-  );
-
-  return {
-    success: true,
-    token: token,
-    message: '管理員登入成功。'
-  };
 }
 
 
+/**
+ * 驗證管理員 Token
+ * 每次管理操作都必須呼叫
+ */
 function verifyAdmin_(token) {
-  if (!token) {
-    throw new Error('請先登入管理後台。');
+  if (
+    typeof token !== 'string' ||
+    token.length < 30 ||
+    token.length > 128
+  ) {
+    return false;
   }
 
-  const value = CacheService.getScriptCache()
-    .get('ADMIN_' + token);
+  const cache = CacheService.getScriptCache();
 
-  if (value !== 'authorized') {
-    throw new Error('管理員登入已逾期，請重新登入。');
+  const result = cache.get(
+    'ADMIN_TOKEN_' + token
+  );
+
+  return result === 'VALID';
+}
+
+
+/**
+ * 管理員登出
+ */
+function adminLogout(token) {
+  if (typeof token !== 'string') {
+    return false;
   }
+
+  CacheService.getScriptCache().remove(
+    'ADMIN_TOKEN_' + token
+  );
 
   return true;
 }
