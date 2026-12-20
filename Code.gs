@@ -1,3 +1,4 @@
+
 /******************************************************
  * 🌱 綠色採購回報管理系統
  * Backend: Google Apps Script
@@ -9,6 +10,7 @@
  * - 管理員使用獨立 PIN 登入
  ******************************************************/
 
+
 /******************************************************
  * 一、系統設定
  ******************************************************/
@@ -16,12 +18,15 @@
 const CONFIG = {
   PURCHASE_SHEET: '採購回報',
   REQUEST_SHEET: '簡易需求',
+
   MAX_FILE_SIZE: 5 * 1024 * 1024,
+
   ALLOWED_MIME_TYPES: [
     'application/pdf',
     'image/jpeg',
     'image/png'
   ],
+
   ADMIN_CACHE_SECONDS: 1800
 };
 
@@ -79,8 +84,14 @@ function setupSystem() {
   if (spreadsheetId) {
     spreadsheet = SpreadsheetApp.openById(spreadsheetId);
   } else {
-    spreadsheet = SpreadsheetApp.create('綠色採購回報管理資料庫');
-    props.setProperty('SPREADSHEET_ID', spreadsheet.getId());
+    spreadsheet = SpreadsheetApp.create(
+      '綠色採購回報管理資料庫'
+    );
+
+    props.setProperty(
+      'SPREADSHEET_ID',
+      spreadsheet.getId()
+    );
   }
 
   createSheetIfNeeded_(
@@ -98,12 +109,18 @@ function setupSystem() {
   let folderId = props.getProperty('UPLOAD_FOLDER_ID');
 
   if (folderId) {
-    // 確認資料夾仍存在且目前帳號有權限存取
     DriveApp.getFolderById(folderId);
   } else {
-    const folder = DriveApp.createFolder('綠色採購回報附件');
+    const folder = DriveApp.createFolder(
+      '綠色採購回報附件'
+    );
+
     folderId = folder.getId();
-    props.setProperty('UPLOAD_FOLDER_ID', folderId);
+
+    props.setProperty(
+      'UPLOAD_FOLDER_ID',
+      folderId
+    );
   }
 
   Logger.log('系統初始化完成');
@@ -122,7 +139,11 @@ function setupSystem() {
  * 建立工作表，或檢查既有工作表欄位。
  * 不會覆蓋既有資料。
  */
-function createSheetIfNeeded_(spreadsheet, sheetName, headers) {
+function createSheetIfNeeded_(
+  spreadsheet,
+  sheetName,
+  headers
+) {
   let sheet = spreadsheet.getSheetByName(sheetName);
 
   if (!sheet) {
@@ -130,15 +151,30 @@ function createSheetIfNeeded_(spreadsheet, sheetName, headers) {
   }
 
   if (sheet.getLastRow() === 0) {
-    sheet.getRange(1, 1, 1, headers.length)
-      .setValues([headers]);
+    sheet.getRange(
+      1,
+      1,
+      1,
+      headers.length
+    ).setValues([headers]);
 
     sheet.setFrozenRows(1);
 
-    sheet.getRange(1, 1, 1, headers.length)
-      .setFontWeight('bold');
+    sheet.getRange(
+      1,
+      1,
+      1,
+      headers.length
+    ).setFontWeight('bold');
 
     return sheet;
+  }
+
+  if (sheet.getLastColumn() < headers.length) {
+    throw new Error(
+      '工作表「' + sheetName +
+      '」欄位數量不足，請檢查工作表設定。'
+    );
   }
 
   const existingHeaders = sheet
@@ -146,7 +182,8 @@ function createSheetIfNeeded_(spreadsheet, sheetName, headers) {
     .getDisplayValues()[0];
 
   const matches = headers.every(
-    (header, index) => existingHeaders[index] === header
+    (header, index) =>
+      existingHeaders[index] === header
   );
 
   if (!matches) {
@@ -166,38 +203,50 @@ function createSheetIfNeeded_(spreadsheet, sheetName, headers) {
  ******************************************************/
 
 function doGet(e) {
-  const page = e && e.parameter ? e.parameter.page : '';
+  const page = e && e.parameter
+    ? e.parameter.page
+    : '';
 
   if (page === 'admin') {
-    return HtmlService.createTemplateFromFile('Admin')
+    return HtmlService
+      .createTemplateFromFile('Admin')
       .evaluate()
       .setTitle('綠色採購管理後台')
-      .addMetaTag('viewport', 'width=device-width, initial-scale=1');
+      .addMetaTag(
+        'viewport',
+        'width=device-width, initial-scale=1'
+      );
   }
 
-  return HtmlService.createTemplateFromFile('Index')
+  return HtmlService
+    .createTemplateFromFile('Index')
     .evaluate()
     .setTitle('綠色採購回報系統')
-    .addMetaTag('viewport', 'width=device-width, initial-scale=1');
+    .addMetaTag(
+      'viewport',
+      'width=device-width, initial-scale=1'
+    );
 }
 
 
 function include(filename) {
-  return HtmlService.createHtmlOutputFromFile(filename).getContent();
+  return HtmlService
+    .createHtmlOutputFromFile(filename)
+    .getContent();
 }
 
 
 /******************************************************
  * 四、LINE 身分驗證
  *
- * Script Properties 必須設定：
+ * Script Properties：
  * LINE_CHANNEL_ID
  * SPREADSHEET_ID
  * UPLOAD_FOLDER_ID
  * ADMIN_PIN
  * ADMIN_EMAILS（選填）
  *
- * 本系統採用 C 方案，不使用員工白名單。
+ * C 方案不使用員工白名單。
  ******************************************************/
 
 function verifyLineUser_(idToken) {
@@ -207,14 +256,18 @@ function verifyLineUser_(idToken) {
     idToken.length > 10000 ||
     idToken.split('.').length !== 3
   ) {
-    throw new Error('LINE 登入資訊格式不正確，請重新登入。');
+    throw new Error(
+      'LINE 登入資訊格式不正確，請重新登入。'
+    );
   }
 
   const props = PropertiesService.getScriptProperties();
   const channelId = props.getProperty('LINE_CHANNEL_ID');
 
   if (!channelId) {
-    throw new Error('系統尚未設定 LINE_CHANNEL_ID。');
+    throw new Error(
+      '系統尚未設定 LINE_CHANNEL_ID。'
+    );
   }
 
   let response;
@@ -224,28 +277,44 @@ function verifyLineUser_(idToken) {
       'https://api.line.me/oauth2/v2.1/verify',
       {
         method: 'post',
+
         payload: {
           id_token: idToken,
           client_id: channelId
         },
+
         muteHttpExceptions: true
       }
     );
+
   } catch (error) {
-    console.error('LINE 驗證服務連線失敗：', error);
-    throw new Error('目前無法連線 LINE 驗證服務，請稍後再試。');
+    console.error(
+      'LINE 驗證服務連線失敗：',
+      error
+    );
+
+    throw new Error(
+      '目前無法連線 LINE 驗證服務，請稍後再試。'
+    );
   }
 
   if (response.getResponseCode() !== 200) {
-    throw new Error('LINE 登入驗證失敗，請重新登入。');
+    throw new Error(
+      'LINE 登入驗證失敗，請重新登入。'
+    );
   }
 
   let claims;
 
   try {
-    claims = JSON.parse(response.getContentText());
+    claims = JSON.parse(
+      response.getContentText()
+    );
+
   } catch (error) {
-    throw new Error('LINE 驗證資料格式錯誤。');
+    throw new Error(
+      'LINE 驗證資料格式錯誤。'
+    );
   }
 
   if (
@@ -256,11 +325,14 @@ function verifyLineUser_(idToken) {
     typeof claims.exp !== 'number' ||
     claims.exp <= Math.floor(Date.now() / 1000)
   ) {
-    throw new Error('LINE 登入資訊無效或已過期，請重新登入。');
+    throw new Error(
+      'LINE 登入資訊無效或已過期，請重新登入。'
+    );
   }
 
   return {
     lineUserId: claims.sub,
+
     name: (
       typeof claims.name === 'string' &&
       claims.name.trim()
@@ -295,16 +367,21 @@ function formatDateForClient_(value) {
     );
   }
 
-  return value == null ? '' : String(value);
+  return value == null
+    ? ''
+    : String(value);
 }
 
 
 function getSpreadsheet_() {
-  const id = PropertiesService.getScriptProperties()
+  const id = PropertiesService
+    .getScriptProperties()
     .getProperty('SPREADSHEET_ID');
 
   if (!id) {
-    throw new Error('尚未初始化資料庫，請先執行 setupSystem()。');
+    throw new Error(
+      '尚未初始化資料庫，請先執行 setupSystem()。'
+    );
   }
 
   return SpreadsheetApp.openById(id);
@@ -312,10 +389,13 @@ function getSpreadsheet_() {
 
 
 function getSheet_(sheetName) {
-  const sheet = getSpreadsheet_().getSheetByName(sheetName);
+  const sheet = getSpreadsheet_()
+    .getSheetByName(sheetName);
 
   if (!sheet) {
-    throw new Error('找不到資料工作表：' + sheetName);
+    throw new Error(
+      '找不到資料工作表：' + sheetName
+    );
   }
 
   return sheet;
@@ -329,31 +409,53 @@ function createRecordId_(prefix) {
     'yyyyMMdd'
   );
 
-  return prefix + '-' + date + '-' +
-    Utilities.getUuid().substring(0, 8).toUpperCase();
+  return prefix +
+    '-' +
+    date +
+    '-' +
+    Utilities.getUuid()
+      .substring(0, 8)
+      .toUpperCase();
 }
 
 
 /**
  * 限制文字欄位長度及型別。
  */
-function validateText_(value, fieldName, maxLength, required) {
-  if (value === undefined || value === null) {
+function validateText_(
+  value,
+  fieldName,
+  maxLength,
+  required
+) {
+  if (
+    value === undefined ||
+    value === null
+  ) {
     value = '';
   }
 
   if (typeof value !== 'string') {
-    throw new Error(fieldName + '格式不正確。');
+    throw new Error(
+      fieldName + '格式不正確。'
+    );
   }
 
   const text = value.trim();
 
   if (required && !text) {
-    throw new Error(fieldName + '不可空白。');
+    throw new Error(
+      fieldName + '不可空白。'
+    );
   }
 
   if (text.length > maxLength) {
-    throw new Error(fieldName + '不得超過 ' + maxLength + ' 字。');
+    throw new Error(
+      fieldName +
+      '不得超過 ' +
+      maxLength +
+      ' 字。'
+    );
   }
 
   return text;
@@ -362,32 +464,47 @@ function validateText_(value, fieldName, maxLength, required) {
 
 /**
  * 檢查日期欄位。
- * 接受 YYYY-MM-DD 格式，空白則回傳空字串。
+ * 接受 YYYY-MM-DD 格式。
  */
 function validateDate_(value, fieldName) {
-  if (value === undefined || value === null || value === '') {
+  if (
+    value === undefined ||
+    value === null ||
+    value === ''
+  ) {
     return '';
   }
 
   if (typeof value !== 'string') {
-    throw new Error(fieldName + '格式不正確。');
+    throw new Error(
+      fieldName + '格式不正確。'
+    );
   }
 
   const text = value.trim();
 
   if (!/^\d{4}-\d{2}-\d{2}$/.test(text)) {
-    throw new Error(fieldName + '格式不正確。');
+    throw new Error(
+      fieldName + '格式不正確。'
+    );
   }
 
   const parts = text.split('-').map(Number);
-  const date = new Date(parts[0], parts[1] - 1, parts[2]);
+
+  const date = new Date(
+    parts[0],
+    parts[1] - 1,
+    parts[2]
+  );
 
   if (
     date.getFullYear() !== parts[0] ||
     date.getMonth() !== parts[1] - 1 ||
     date.getDate() !== parts[2]
   ) {
-    throw new Error(fieldName + '不是有效日期。');
+    throw new Error(
+      fieldName + '不是有效日期。'
+    );
   }
 
   return text;
@@ -396,14 +513,18 @@ function validateDate_(value, fieldName) {
 
 /**
  * 管理員通知。
- * ADMIN_EMAILS 可使用逗號、分號或換行分隔多個 Email。
+ * ADMIN_EMAILS 可用逗號、分號或換行分隔。
  */
 function sendAdminNotification_(subject, body) {
-  const emails = PropertiesService.getScriptProperties()
+  const emails = PropertiesService
+    .getScriptProperties()
     .getProperty('ADMIN_EMAILS');
 
   if (!emails) {
-    console.warn('尚未設定 ADMIN_EMAILS，略過通知。');
+    console.warn(
+      '尚未設定 ADMIN_EMAILS，略過通知。'
+    );
+
     return;
   }
 
@@ -419,7 +540,10 @@ function sendAdminNotification_(subject, body) {
   ];
 
   if (emailList.length === 0) {
-    console.warn('ADMIN_EMAILS 沒有有效的 Email 地址。');
+    console.warn(
+      'ADMIN_EMAILS 沒有有效的 Email 地址。'
+    );
+
     return;
   }
 
@@ -431,12 +555,32 @@ function sendAdminNotification_(subject, body) {
         body: body
       });
 
-      console.log('管理員通知已寄出：' + email);
+      console.log(
+        '管理員通知已寄出：' + email
+      );
 
     } catch (error) {
-      console.error('管理員通知寄送失敗：' + email, error);
+      console.error(
+        '管理員通知寄送失敗：' + email,
+        error
+      );
     }
   });
+}
+
+
+/**
+ * 將錯誤訊息安全地轉成一般字串。
+ */
+function getErrorMessage_(error) {
+  if (
+    error &&
+    typeof error.message === 'string'
+  ) {
+    return error.message;
+  }
+
+  return String(error || '系統發生錯誤。');
 }
 
 
@@ -445,7 +589,9 @@ function sendAdminNotification_(subject, body) {
  ******************************************************/
 
 /**
- * 接收前端附件：
+ * 儲存附件。
+ *
+ * fileData：
  * {
  *   name: 'file.pdf',
  *   mimeType: 'application/pdf',
@@ -466,7 +612,9 @@ function saveAttachment_(fileData) {
     typeof fileData !== 'object' ||
     Array.isArray(fileData)
   ) {
-    throw new Error('附件資料格式不正確。');
+    throw new Error(
+      '附件資料格式不正確。'
+    );
   }
 
   if (!fileData.data) {
@@ -478,13 +626,17 @@ function saveAttachment_(fileData) {
     typeof fileData.name !== 'string' ||
     typeof fileData.mimeType !== 'string'
   ) {
-    throw new Error('附件資料格式不正確。');
+    throw new Error(
+      '附件資料格式不正確。'
+    );
   }
 
   const mimeType = fileData.mimeType.toLowerCase();
 
   if (!CONFIG.ALLOWED_MIME_TYPES.includes(mimeType)) {
-    throw new Error('僅允許上傳 PDF、JPG、PNG 檔案。');
+    throw new Error(
+      '僅允許上傳 PDF、JPG、PNG 檔案。'
+    );
   }
 
   const base64 = fileData.data;
@@ -494,29 +646,38 @@ function saveAttachment_(fileData) {
     base64.length % 4 !== 0 ||
     !/^[A-Za-z0-9+/]*={0,2}$/.test(base64)
   ) {
-    throw new Error('附件編碼格式不正確。');
+    throw new Error(
+      '附件編碼格式不正確。'
+    );
   }
 
   const maxBase64Length =
     Math.ceil(CONFIG.MAX_FILE_SIZE / 3) * 4;
 
   if (base64.length > maxBase64Length) {
-    throw new Error('附件不可超過 5MB。');
+    throw new Error(
+      '附件不可超過 5MB。'
+    );
   }
 
   let bytes;
 
   try {
     bytes = Utilities.base64Decode(base64);
+
   } catch (error) {
-    throw new Error('附件解碼失敗，請重新上傳。');
+    throw new Error(
+      '附件解碼失敗，請重新上傳。'
+    );
   }
 
   if (
     bytes.length === 0 ||
     bytes.length > CONFIG.MAX_FILE_SIZE
   ) {
-    throw new Error('附件不可為空，且不可超過 5MB。');
+    throw new Error(
+      '附件不可為空，且不可超過 5MB。'
+    );
   }
 
   function byteAt(index) {
@@ -543,18 +704,28 @@ function saveAttachment_(fileData) {
 
   } else if (mimeType === 'image/png') {
     const pngSignature = [
-      0x89, 0x50, 0x4E, 0x47,
-      0x0D, 0x0A, 0x1A, 0x0A
+      0x89,
+      0x50,
+      0x4E,
+      0x47,
+      0x0D,
+      0x0A,
+      0x1A,
+      0x0A
     ];
 
-    validSignature = bytes.length >= 8 &&
-      pngSignature.every((value, index) =>
-        byteAt(index) === value
+    validSignature =
+      bytes.length >= 8 &&
+      pngSignature.every(
+        (value, index) =>
+          byteAt(index) === value
       );
   }
 
   if (!validSignature) {
-    throw new Error('檔案內容與宣告格式不符，請重新上傳。');
+    throw new Error(
+      '檔案內容與宣告格式不符，請重新上傳。'
+    );
   }
 
   const safeName = fileData.name
@@ -572,15 +743,22 @@ function saveAttachment_(fileData) {
     'image/png': ['png']
   };
 
-  if (!expectedExtensions[mimeType].includes(extension)) {
-    throw new Error('檔案副檔名與檔案格式不符。');
+  if (
+    !expectedExtensions[mimeType].includes(extension)
+  ) {
+    throw new Error(
+      '檔案副檔名與檔案格式不符。'
+    );
   }
 
-  const folderId = PropertiesService.getScriptProperties()
+  const folderId = PropertiesService
+    .getScriptProperties()
     .getProperty('UPLOAD_FOLDER_ID');
 
   if (!folderId) {
-    throw new Error('尚未設定附件資料夾。');
+    throw new Error(
+      '尚未設定附件資料夾。'
+    );
   }
 
   const blob = Utilities.newBlob(
@@ -592,8 +770,49 @@ function saveAttachment_(fileData) {
   const folder = DriveApp.getFolderById(folderId);
   const file = folder.createFile(blob);
 
-  // 不自動將附件設為公開，維持 Drive 原有存取權限。
+  // 不自動將附件設為公開。
   return file.getUrl();
+}
+
+
+/**
+ * 依附件網址取得 Drive 檔案 ID。
+ */
+function getDriveFileIdFromUrl_(url) {
+  if (
+    typeof url !== 'string' ||
+    !url
+  ) {
+    return '';
+  }
+
+  const match = url.match(
+    /\/d\/([a-zA-Z0-9_-]+)/
+  );
+
+  return match ? match[1] : '';
+}
+
+
+/**
+ * 清理本次新增但未成功寫入資料的附件。
+ */
+function deleteAttachmentByUrl_(url) {
+  const fileId = getDriveFileIdFromUrl_(url);
+
+  if (!fileId) {
+    return;
+  }
+
+  try {
+    DriveApp.getFileById(fileId).setTrashed(true);
+
+  } catch (error) {
+    console.error(
+      '清理未使用附件失敗：',
+      error
+    );
+  }
 }
 
 
@@ -602,13 +821,17 @@ function saveAttachment_(fileData) {
  ******************************************************/
 
 function savePurchase(data) {
+  let attachmentUrl = '';
+
   try {
     if (
       !data ||
       typeof data !== 'object' ||
       Array.isArray(data)
     ) {
-      throw new Error('回報資料格式不正確。');
+      throw new Error(
+        '回報資料格式不正確。'
+      );
     }
 
     const itemName = validateText_(
@@ -645,10 +868,13 @@ function savePurchase(data) {
     );
 
     if (!['是', '否'].includes(data.ecoDecision)) {
-      throw new Error('綠色採購認定格式不正確。');
+      throw new Error(
+        '綠色採購認定格式不正確。'
+      );
     }
 
     const user = verifyLineUser_(data.idToken);
+
     const amount = Number(data.amount);
 
     if (
@@ -659,7 +885,9 @@ function savePurchase(data) {
       amount < 0 ||
       amount > 999999999
     ) {
-      throw new Error('採購金額格式不正確。');
+      throw new Error(
+        '採購金額格式不正確。'
+      );
     }
 
     let ecoType = '';
@@ -673,8 +901,14 @@ function savePurchase(data) {
       );
     }
 
-    const attachmentUrl = saveAttachment_(data.attachment);
-    const sheet = getSheet_(CONFIG.PURCHASE_SHEET);
+    attachmentUrl = saveAttachment_(
+      data.attachment
+    );
+
+    const sheet = getSheet_(
+      CONFIG.PURCHASE_SHEET
+    );
+
     const recordId = createRecordId_('GP');
     const now = new Date();
 
@@ -700,17 +934,22 @@ function savePurchase(data) {
     const lock = LockService.getScriptLock();
 
     if (!lock.tryLock(10000)) {
-      throw new Error('系統忙碌中，請稍後再試。');
+      throw new Error(
+        '系統忙碌中，請稍後再試。'
+      );
     }
 
     try {
       sheet.appendRow(row);
+
     } finally {
       lock.releaseLock();
     }
 
+    // 資料成功寫入後，才寄送通知。
     sendAdminNotification_(
       '【綠色採購】收到新回報 ' + recordId,
+
       [
         '收到一筆新的綠色採購回報。',
         '',
@@ -730,7 +969,15 @@ function savePurchase(data) {
     };
 
   } catch (error) {
-    console.error('採購回報失敗：', error);
+    if (attachmentUrl) {
+      deleteAttachmentByUrl_(attachmentUrl);
+    }
+
+    console.error(
+      '採購回報失敗：',
+      error
+    );
+
     throw error;
   }
 }
@@ -741,13 +988,17 @@ function savePurchase(data) {
  ******************************************************/
 
 function saveSimpleRequest(data) {
+  let attachmentUrl = '';
+
   try {
     if (
       !data ||
       typeof data !== 'object' ||
       Array.isArray(data)
     ) {
-      throw new Error('回報資料格式不正確。');
+      throw new Error(
+        '回報資料格式不正確。'
+      );
     }
 
     const requestType = validateText_(
@@ -779,9 +1030,15 @@ function saveSimpleRequest(data) {
     );
 
     const user = verifyLineUser_(data.idToken);
-    const attachmentUrl = saveAttachment_(data.attachment);
 
-    const sheet = getSheet_(CONFIG.REQUEST_SHEET);
+    attachmentUrl = saveAttachment_(
+      data.attachment
+    );
+
+    const sheet = getSheet_(
+      CONFIG.REQUEST_SHEET
+    );
+
     const recordId = createRecordId_('SR');
     const now = new Date();
 
@@ -802,17 +1059,21 @@ function saveSimpleRequest(data) {
     const lock = LockService.getScriptLock();
 
     if (!lock.tryLock(10000)) {
-      throw new Error('系統忙碌中，請稍後再試。');
+      throw new Error(
+        '系統忙碌中，請稍後再試。'
+      );
     }
 
     try {
       sheet.appendRow(row);
+
     } finally {
       lock.releaseLock();
     }
 
     sendAdminNotification_(
       '【簡易需求】收到新回報 ' + recordId,
+
       [
         '收到一筆新的簡易需求。',
         '',
@@ -831,7 +1092,15 @@ function saveSimpleRequest(data) {
     };
 
   } catch (error) {
-    console.error('簡易需求回報失敗：', error);
+    if (attachmentUrl) {
+      deleteAttachmentByUrl_(attachmentUrl);
+    }
+
+    console.error(
+      '簡易需求回報失敗：',
+      error
+    );
+
     throw error;
   }
 }
@@ -858,19 +1127,28 @@ function getMyRecords(idToken) {
 
   return {
     success: true,
-    records: purchases.concat(requests)
+
+    records: purchases
+      .concat(requests)
       .sort((a, b) =>
-        new Date(b.createdAt) - new Date(a.createdAt)
+        new Date(b.createdAt) -
+        new Date(a.createdAt)
       )
   };
 }
 
 
-function getMyRecord(idToken, type, recordId) {
+function getMyRecord(
+  idToken,
+  type,
+  recordId
+) {
   const user = verifyLineUser_(idToken);
 
   if (!['purchase', 'request'].includes(type)) {
-    throw new Error('不合法的回報類型。');
+    throw new Error(
+      '不合法的回報類型。'
+    );
   }
 
   if (
@@ -878,7 +1156,9 @@ function getMyRecord(idToken, type, recordId) {
     !recordId.trim() ||
     recordId.length > 100
   ) {
-    throw new Error('回報編號格式不正確。');
+    throw new Error(
+      '回報編號格式不正確。'
+    );
   }
 
   const sheetName = type === 'purchase'
@@ -892,7 +1172,7 @@ function getMyRecord(idToken, type, recordId) {
     const row = values[i];
 
     if (
-      String(row[0]) === recordId &&
+      String(row[0]) === recordId.trim() &&
       String(row[2]) === user.lineUserId
     ) {
       const records = getMySheetRecords_(
@@ -902,7 +1182,8 @@ function getMyRecord(idToken, type, recordId) {
       );
 
       const record = records.find(
-        item => String(item.recordId) === recordId
+        item =>
+          String(item.recordId) === recordId.trim()
       );
 
       return {
@@ -912,11 +1193,17 @@ function getMyRecord(idToken, type, recordId) {
     }
   }
 
-  throw new Error('找不到資料，或您沒有權限查看。');
+  throw new Error(
+    '找不到資料，或您沒有權限查看。'
+  );
 }
 
 
-function getMySheetRecords_(sheetName, lineUserId, type) {
+function getMySheetRecords_(
+  sheetName,
+  lineUserId,
+  type
+) {
   const sheet = getSheet_(sheetName);
   const values = sheet.getDataRange().getValues();
 
@@ -924,16 +1211,28 @@ function getMySheetRecords_(sheetName, lineUserId, type) {
     return [];
   }
 
-  return values.slice(1)
-    .filter(row => String(row[2]) === lineUserId)
+  return values
+    .slice(1)
+    .filter(row =>
+      String(row[2]) === lineUserId
+    )
     .map(row => {
       if (type === 'purchase') {
         return {
           type: 'purchase',
+
           recordId: String(row[0]),
-          createdAt: formatDateForClient_(row[1]),
+
+          createdAt: formatDateForClient_(
+            row[1]
+          ),
+
           department: row[4],
-          purchaseDate: formatDateForClient_(row[5]),
+
+          purchaseDate: formatDateForClient_(
+            row[5]
+          ),
+
           supplier: row[6],
           itemName: row[7],
           amount: row[8],
@@ -948,8 +1247,13 @@ function getMySheetRecords_(sheetName, lineUserId, type) {
 
       return {
         type: 'request',
+
         recordId: String(row[0]),
-        createdAt: formatDateForClient_(row[1]),
+
+        createdAt: formatDateForClient_(
+          row[1]
+        ),
+
         department: row[4],
         requestType: row[5],
         content: row[6],
@@ -975,11 +1279,15 @@ function updateMyRecord(data) {
     typeof data !== 'object' ||
     Array.isArray(data)
   ) {
-    throw new Error('提交資料格式不正確。');
+    throw new Error(
+      '提交資料格式不正確。'
+    );
   }
 
   if (!['purchase', 'request'].includes(data.type)) {
-    throw new Error('不合法的回報類型。');
+    throw new Error(
+      '不合法的回報類型。'
+    );
   }
 
   if (
@@ -987,7 +1295,9 @@ function updateMyRecord(data) {
     !data.recordId.trim() ||
     data.recordId.length > 100
   ) {
-    throw new Error('回報編號格式不正確。');
+    throw new Error(
+      '回報編號格式不正確。'
+    );
   }
 
   const user = verifyLineUser_(data.idToken);
@@ -1006,32 +1316,94 @@ function updateMyRecord(data) {
       amount < 0 ||
       amount > 999999999
     ) {
-      throw new Error('採購金額格式不正確。');
+      throw new Error(
+        '採購金額格式不正確。'
+      );
     }
 
     if (!['是', '否'].includes(data.ecoDecision)) {
-      throw new Error('綠色採購認定格式不正確。');
+      throw new Error(
+        '綠色採購認定格式不正確。'
+      );
     }
 
     fields = {
-      department: validateText_(data.department, '部門', 100, false),
-      purchaseDate: validateDate_(data.purchaseDate, '採購日期'),
-      supplier: validateText_(data.supplier, '供應商', 200, true),
-      itemName: validateText_(data.itemName, '採購品項', 200, true),
+      department: validateText_(
+        data.department,
+        '部門',
+        100,
+        false
+      ),
+
+      purchaseDate: validateDate_(
+        data.purchaseDate,
+        '採購日期'
+      ),
+
+      supplier: validateText_(
+        data.supplier,
+        '供應商',
+        200,
+        true
+      ),
+
+      itemName: validateText_(
+        data.itemName,
+        '採購品項',
+        200,
+        true
+      ),
+
       amount: amount,
+
       ecoDecision: data.ecoDecision,
+
       ecoType: data.ecoDecision === '是'
-        ? validateText_(data.ecoType, '綠色採購類型', 100, true)
+        ? validateText_(
+            data.ecoType,
+            '綠色採購類型',
+            100,
+            true
+          )
         : '',
-      note: validateText_(data.note, '備註', 2000, false)
+
+      note: validateText_(
+        data.note,
+        '備註',
+        2000,
+        false
+      )
     };
 
   } else {
     fields = {
-      department: validateText_(data.department, '部門', 100, false),
-      requestType: validateText_(data.requestType, '需求類型', 100, true),
-      content: validateText_(data.content, '需求內容', 3000, true),
-      note: validateText_(data.note, '備註', 2000, false)
+      department: validateText_(
+        data.department,
+        '部門',
+        100,
+        false
+      ),
+
+      requestType: validateText_(
+        data.requestType,
+        '需求類型',
+        100,
+        true
+      ),
+
+      content: validateText_(
+        data.content,
+        '需求內容',
+        3000,
+        true
+      ),
+
+      note: validateText_(
+        data.note,
+        '備註',
+        2000,
+        false
+      )
     };
   }
 
@@ -1043,18 +1415,23 @@ function updateMyRecord(data) {
   const lock = LockService.getScriptLock();
 
   if (!lock.tryLock(10000)) {
-    throw new Error('系統忙碌中，請稍後再試。');
+    throw new Error(
+      '系統忙碌中，請稍後再試。'
+    );
   }
+
+  let newAttachmentUrl = '';
 
   try {
     const values = sheet.getDataRange().getValues();
+
     let currentRow = -1;
     let oldRow;
 
-    // 在鎖定期間確認資料擁有權並取得原始附件。
+    // 在鎖定期間確認資料擁有權。
     for (let i = 1; i < values.length; i++) {
       if (
-        String(values[i][0]) === data.recordId &&
+        String(values[i][0]) === data.recordId.trim() &&
         String(values[i][2]) === user.lineUserId
       ) {
         currentRow = i + 1;
@@ -1064,18 +1441,36 @@ function updateMyRecord(data) {
     }
 
     if (currentRow === -1) {
-      throw new Error('找不到資料，或您沒有修改權限。');
+      throw new Error(
+        '找不到資料，或您沒有修改權限。'
+      );
     }
 
-    let attachmentUrl = isPurchase ? oldRow[12] : oldRow[8];
+    const oldAttachmentUrl = isPurchase
+      ? oldRow[12]
+      : oldRow[8];
 
-    // 如有新附件，先儲存新附件，再更新資料列。
-    if (data.attachment && data.attachment.data) {
-      attachmentUrl = saveAttachment_(data.attachment);
+    let attachmentUrl = oldAttachmentUrl;
+
+    // 有新附件才上傳。
+    if (
+      data.attachment &&
+      data.attachment.data
+    ) {
+      newAttachmentUrl = saveAttachment_(
+        data.attachment
+      );
+
+      attachmentUrl = newAttachmentUrl;
     }
 
     if (isPurchase) {
-      sheet.getRange(currentRow, 5, 1, 9).setValues([[
+      sheet.getRange(
+        currentRow,
+        5,
+        1,
+        9
+      ).setValues([[
         fields.department,
         fields.purchaseDate,
         fields.supplier,
@@ -1087,10 +1482,18 @@ function updateMyRecord(data) {
         attachmentUrl
       ]]);
 
-      sheet.getRange(currentRow, 16).setValue(new Date());
+      sheet.getRange(
+        currentRow,
+        16
+      ).setValue(new Date());
 
     } else {
-      sheet.getRange(currentRow, 5, 1, 5).setValues([[
+      sheet.getRange(
+        currentRow,
+        5,
+        1,
+        5
+      ).setValues([[
         fields.department,
         fields.requestType,
         fields.content,
@@ -1098,13 +1501,27 @@ function updateMyRecord(data) {
         attachmentUrl
       ]]);
 
-      sheet.getRange(currentRow, 11).setValue(new Date());
+      sheet.getRange(
+        currentRow,
+        11
+      ).setValue(new Date());
     }
 
     return {
       success: true,
       message: '資料已更新。'
     };
+
+  } catch (error) {
+    // 如果新附件已上傳，但資料更新失敗，
+    // 嘗試將新附件移至垃圾桶。
+    if (newAttachmentUrl) {
+      deleteAttachmentByUrl_(
+        newAttachmentUrl
+      );
+    }
+
+    throw error;
 
   } finally {
     lock.releaseLock();
@@ -1125,7 +1542,9 @@ function adminLogin(pin) {
   const adminPin = props.getProperty('ADMIN_PIN');
 
   if (!adminPin) {
-    throw new Error('尚未設定管理員 PIN。');
+    throw new Error(
+      '尚未設定管理員 PIN。'
+    );
   }
 
   if (
@@ -1143,7 +1562,9 @@ function adminLogin(pin) {
   const lock = LockService.getScriptLock();
 
   if (!lock.tryLock(5000)) {
-    throw new Error('系統忙碌中，請稍後再試。');
+    throw new Error(
+      '系統忙碌中，請稍後再試。'
+    );
   }
 
   try {
@@ -1158,6 +1579,7 @@ function adminLogin(pin) {
 
       return {
         success: false,
+
         message:
           '登入錯誤次數過多，請約 ' +
           remainingMinutes +
@@ -1174,7 +1596,8 @@ function adminLogin(pin) {
 
       if (attempts >= ADMIN_LOGIN_MAX_ATTEMPTS) {
         const newLockUntil =
-          Date.now() + ADMIN_LOGIN_LOCK_SECONDS * 1000;
+          Date.now() +
+          ADMIN_LOGIN_LOCK_SECONDS * 1000;
 
         cache.put(
           'ADMIN_LOGIN_LOCK_UNTIL',
@@ -1182,11 +1605,14 @@ function adminLogin(pin) {
           ADMIN_LOGIN_LOCK_SECONDS
         );
 
-        cache.remove('ADMIN_LOGIN_FAIL_COUNT');
+        cache.remove(
+          'ADMIN_LOGIN_FAIL_COUNT'
+        );
 
         return {
           success: false,
-          message: '登入錯誤次數過多，請 15 分鐘後再試。'
+          message:
+            '登入錯誤次數過多，請 15 分鐘後再試。'
         };
       }
 
@@ -1198,16 +1624,22 @@ function adminLogin(pin) {
 
       return {
         success: false,
+
         message:
           '管理員 PIN 錯誤，剩餘嘗試次數：' +
-          (ADMIN_LOGIN_MAX_ATTEMPTS - attempts)
+          (
+            ADMIN_LOGIN_MAX_ATTEMPTS -
+            attempts
+          )
       };
     }
 
     cache.remove('ADMIN_LOGIN_FAIL_COUNT');
     cache.remove('ADMIN_LOGIN_LOCK_UNTIL');
 
-    const token = Utilities.getUuid() + Utilities.getUuid();
+    const token =
+      Utilities.getUuid() +
+      Utilities.getUuid();
 
     cache.put(
       'ADMIN_TOKEN_' + token,
@@ -1226,6 +1658,9 @@ function adminLogin(pin) {
 }
 
 
+/**
+ * 驗證管理員 Token。
+ */
 function verifyAdmin_(token) {
   if (
     typeof token !== 'string' ||
@@ -1235,11 +1670,15 @@ function verifyAdmin_(token) {
     return false;
   }
 
-  return CacheService.getScriptCache()
+  return CacheService
+    .getScriptCache()
     .get('ADMIN_TOKEN_' + token) === 'VALID';
 }
 
 
+/**
+ * 管理員登出。
+ */
 function adminLogout(token) {
   if (
     typeof token !== 'string' ||
@@ -1249,7 +1688,8 @@ function adminLogout(token) {
     return false;
   }
 
-  CacheService.getScriptCache()
+  CacheService
+    .getScriptCache()
     .remove('ADMIN_TOKEN_' + token);
 
   return true;
@@ -1262,54 +1702,100 @@ function adminLogout(token) {
 
 function getAdminData(token) {
   if (!verifyAdmin_(token)) {
-    throw new Error('登入已失效，請重新登入。');
+    throw new Error(
+      '登入已失效，請重新登入。'
+    );
   }
 
-  const purchaseSheet = getSheet_(CONFIG.PURCHASE_SHEET);
-  const requestSheet = getSheet_(CONFIG.REQUEST_SHEET);
+  const purchaseSheet = getSheet_(
+    CONFIG.PURCHASE_SHEET
+  );
 
-  const purchases = purchaseSheet.getDataRange().getValues();
-  const requests = requestSheet.getDataRange().getValues();
+  const requestSheet = getSheet_(
+    CONFIG.REQUEST_SHEET
+  );
+
+  const purchases = purchaseSheet
+    .getDataRange()
+    .getValues();
+
+  const requests = requestSheet
+    .getDataRange()
+    .getValues();
 
   return {
     success: true,
 
-    purchases: purchases.slice(1)
-      .filter(row => row[0] !== '')
+    // 使用原始資料列索引，
+    // 避免空白列造成 rowNumber 錯誤。
+    purchases: purchases
+      .slice(1)
       .map((row, index) => ({
         rowNumber: index + 2,
-        recordId: String(row[0]),
-        createdAt: formatDateForClient_(row[1]),
-        lineUserId: row[2],
-        name: row[3],
-        department: row[4],
-        purchaseDate: formatDateForClient_(row[5]),
-        supplier: row[6],
-        itemName: row[7],
-        amount: row[8],
-        ecoDecision: row[9],
-        ecoType: row[10],
-        note: row[11],
-        attachmentUrl: row[12],
-        status: row[13],
-        accountingStatus: row[14]
-      })),
-
-    requests: requests.slice(1)
-      .filter(row => row[0] !== '')
-      .map((row, index) => ({
-        rowNumber: index + 2,
-        recordId: String(row[0]),
-        createdAt: formatDateForClient_(row[1]),
-        lineUserId: row[2],
-        name: row[3],
-        department: row[4],
-        requestType: row[5],
-        content: row[6],
-        note: row[7],
-        attachmentUrl: row[8],
-        status: row[9]
+        row: row
       }))
+      .filter(item => item.row[0] !== '')
+      .map(item => {
+        const row = item.row;
+
+        return {
+          rowNumber: item.rowNumber,
+
+          recordId: String(row[0]),
+
+          createdAt: formatDateForClient_(
+            row[1]
+          ),
+
+          lineUserId: row[2],
+          name: row[3],
+          department: row[4],
+
+          purchaseDate: formatDateForClient_(
+            row[5]
+          ),
+
+          supplier: row[6],
+          itemName: row[7],
+          amount: row[8],
+          ecoDecision: row[9],
+          ecoType: row[10],
+          note: row[11],
+          attachmentUrl: row[12],
+          status: row[13],
+          accountingStatus: row[14]
+        };
+      }),
+
+    requests: requests
+      .slice(1)
+      .map((row, index) => ({
+        rowNumber: index + 2,
+        row: row
+      }))
+      .filter(item => item.row[0] !== '')
+      .map(item => {
+        const row = item.row;
+
+        return {
+          rowNumber: item.rowNumber,
+
+          recordId: String(row[0]),
+
+          createdAt: formatDateForClient_(
+            row[1]
+          ),
+
+          lineUserId: row[2],
+          name: row[3],
+          department: row[4],
+          requestType: row[5],
+          content: row[6],
+          note: row[7],
+          attachmentUrl: row[8],
+          status: row[9]
+        };
+      })
   };
 }
 
@@ -1322,10 +1808,17 @@ function adminUpdateStatus(data) {
   if (
     !data ||
     typeof data !== 'object' ||
-    Array.isArray(data) ||
-    !verifyAdmin_(data.token)
+    Array.isArray(data)
   ) {
-    throw new Error('登入已失效，請重新登入。');
+    throw new Error(
+      '回報資料格式不正確。'
+    );
+  }
+
+  if (!verifyAdmin_(data.token)) {
+    throw new Error(
+      '登入已失效，請重新登入。'
+    );
   }
 
   if (
@@ -1334,7 +1827,9 @@ function adminUpdateStatus(data) {
     !data.recordId.trim() ||
     data.recordId.length > 100
   ) {
-    throw new Error('回報資料格式不正確。');
+    throw new Error(
+      '回報資料格式不正確。'
+    );
   }
 
   const allowedStatuses = [
@@ -1345,7 +1840,9 @@ function adminUpdateStatus(data) {
   ];
 
   if (!allowedStatuses.includes(data.status)) {
-    throw new Error('不合法的處理狀態。');
+    throw new Error(
+      '不合法的處理狀態。'
+    );
   }
 
   const isPurchase = data.type === 'purchase';
@@ -1358,22 +1855,31 @@ function adminUpdateStatus(data) {
 
   if (
     isPurchase &&
-    Object.prototype.hasOwnProperty.call(data, 'accountingStatus') &&
+    Object.prototype.hasOwnProperty.call(
+      data,
+      'accountingStatus'
+    ) &&
     !allowedAccounting.includes(data.accountingStatus)
   ) {
-    throw new Error('不合法的會計認定狀態。');
+    throw new Error(
+      '不合法的會計認定狀態。'
+    );
   }
 
   const lock = LockService.getScriptLock();
 
   if (!lock.tryLock(10000)) {
-    throw new Error('系統忙碌中，請稍後再試。');
+    throw new Error(
+      '系統忙碌中，請稍後再試。'
+    );
   }
 
   try {
     // 取得鎖後再次檢查 Token。
     if (!verifyAdmin_(data.token)) {
-      throw new Error('登入已失效，請重新登入。');
+      throw new Error(
+        '登入已失效，請重新登入。'
+      );
     }
 
     const sheet = getSheet_(
@@ -1382,10 +1888,15 @@ function adminUpdateStatus(data) {
         : CONFIG.REQUEST_SHEET
     );
 
-    const values = sheet.getDataRange().getValues();
+    const values = sheet
+      .getDataRange()
+      .getValues();
 
     for (let i = 1; i < values.length; i++) {
-      if (String(values[i][0]) === data.recordId.trim()) {
+      if (
+        String(values[i][0]) ===
+        data.recordId.trim()
+      ) {
         const rowNumber = i + 1;
 
         sheet.getRange(
@@ -1395,10 +1906,15 @@ function adminUpdateStatus(data) {
 
         if (
           isPurchase &&
-          Object.prototype.hasOwnProperty.call(data, 'accountingStatus')
+          Object.prototype.hasOwnProperty.call(
+            data,
+            'accountingStatus'
+          )
         ) {
-          sheet.getRange(rowNumber, 15)
-            .setValue(data.accountingStatus);
+          sheet.getRange(
+            rowNumber,
+            15
+          ).setValue(data.accountingStatus);
         }
 
         sheet.getRange(
@@ -1413,9 +1929,84 @@ function adminUpdateStatus(data) {
       }
     }
 
-    throw new Error('找不到指定的回報資料。');
+    throw new Error(
+      '找不到指定的回報資料。'
+    );
 
   } finally {
     lock.releaseLock();
   }
+}
+
+
+/******************************************************
+ * 十四、系統設定檢查
+ *
+ * 可在 Apps Script 編輯器手動執行
+ * checkSystemSettings()
+ ******************************************************/
+
+function checkSystemSettings() {
+  const props = PropertiesService.getScriptProperties();
+
+  const requiredProperties = [
+    'LINE_CHANNEL_ID',
+    'SPREADSHEET_ID',
+    'UPLOAD_FOLDER_ID',
+    'ADMIN_PIN'
+  ];
+
+  const missing = requiredProperties.filter(
+    key => !props.getProperty(key)
+  );
+
+  if (missing.length > 0) {
+    throw new Error(
+      '缺少必要設定：' +
+      missing.join('、')
+    );
+  }
+
+  // 確認試算表及資料夾可以存取。
+  const spreadsheet = getSpreadsheet();
+
+  const folderId = props.getProperty(
+    'UPLOAD_FOLDER_ID'
+  );
+
+  DriveApp.getFolderById(folderId);
+
+  const purchaseSheet = spreadsheet.getSheetByName(
+    CONFIG.PURCHASE_SHEET
+  );
+
+  const requestSheet = spreadsheet.getSheetByName(
+    CONFIG.REQUEST_SHEET
+  );
+
+  if (!purchaseSheet || !requestSheet) {
+    throw new Error(
+      '資料工作表不存在，請先執行 setupSystem()。'
+    );
+  }
+
+  Logger.log('系統設定檢查完成。');
+  Logger.log('試算表：' + spreadsheet.getUrl());
+  Logger.log('採購回報工作表：正常');
+  Logger.log('簡易需求工作表：正常');
+  Logger.log('附件資料夾：正常');
+
+  return {
+    success: true,
+    message: '系統設定檢查完成。',
+    spreadsheetUrl: spreadsheet.getUrl()
+  };
+}
+
+
+/**
+ * 內部使用的試算表取得函式。
+ */
+function getSpreadsheet() {
+  return getSpreadsheet_();
 }
