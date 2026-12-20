@@ -109,7 +109,7 @@
               <div class="form-group">
                 <label for="amount">採購金額 *</label>
                 <input id="amount" type="number"
-                  min="0" step="0.01" required
+                  min="0" max="999999999" step="0.01" required
                   placeholder="請輸入金額">
               </div>
 
@@ -334,9 +334,11 @@ async function initApp() {
     await liff.init({ liffId: LIFF_ID });
 
     if (!liff.isLoggedIn()) {
-      liff.login();
-      return;
-    }
+  liff.login({
+    redirectUri: window.location.href
+  });
+  return;
+}
 
     idToken = liff.getIDToken();
 
@@ -439,11 +441,12 @@ function toggleEcoType() {
  * 附件讀取
  ******************************************************/
 
+
 function readAttachment(inputId) {
   return new Promise((resolve, reject) => {
     const input = document.getElementById(inputId);
 
-    if (!input.files || !input.files.length) {
+    if (!input || !input.files || !input.files.length) {
       resolve(null);
       return;
     }
@@ -461,20 +464,26 @@ function readAttachment(inputId) {
       return;
     }
 
-    if (file.size > 5 * 1024 * 1024) {
-      reject(new Error('附件不可超過 5MB。'));
+    if (file.size <= 0 || file.size > 5 * 1024 * 1024) {
+      reject(new Error('附件不可為空，且不可超過 5MB。'));
       return;
     }
 
     const reader = new FileReader();
 
     reader.onload = () => {
-      const base64 = String(reader.result).split(',')[1];
+      const result = String(reader.result || '');
+      const parts = result.split(',');
+
+      if (parts.length !== 2 || !parts[1]) {
+        reject(new Error('附件格式讀取錯誤。'));
+        return;
+      }
 
       resolve({
         name: file.name,
         mimeType: file.type,
-        data: base64
+        data: parts[1]
       });
     };
 
@@ -482,14 +491,16 @@ function readAttachment(inputId) {
       reject(new Error('附件讀取失敗。'));
     };
 
+    reader.onabort = () => {
+      reject(new Error('附件讀取已取消。'));
+    };
+
     reader.readAsDataURL(file);
   });
 }
 
 
-/******************************************************
- * 採購回報送出
- ******************************************************/
+
 
 async function submitPurchase(event) {
   event.preventDefault();
@@ -518,10 +529,11 @@ async function submitPurchase(event) {
     };
 
     const recordId = valueOf('purchaseRecordId');
+    const isEditing = Boolean(recordId);
 
     let result;
 
-    if (recordId) {
+    if (isEditing) {
       result = await serverCall('updateMyRecord', {
         ...data,
         type: 'purchase',
@@ -531,7 +543,14 @@ async function submitPurchase(event) {
       result = await serverCall('savePurchase', data);
     }
 
-    showToast(result.message || '送出成功！');
+    if (!result || result.success !== true) {
+      throw new Error(result?.message || '資料儲存失敗。');
+    }
+
+    showToast(
+      result.message || (isEditing ? '修改成功！' : '採購回報送出成功！')
+    );
+
     resetPurchaseForm();
 
   } catch (error) {
@@ -544,9 +563,7 @@ async function submitPurchase(event) {
 }
 
 
-/******************************************************
- * 簡易需求送出
- ******************************************************/
+
 
 async function submitRequest(event) {
   event.preventDefault();
@@ -569,10 +586,11 @@ async function submitRequest(event) {
     };
 
     const recordId = valueOf('requestRecordId');
+    const isEditing = Boolean(recordId);
 
     let result;
 
-    if (recordId) {
+    if (isEditing) {
       result = await serverCall('updateMyRecord', {
         ...data,
         type: 'request',
@@ -582,7 +600,14 @@ async function submitRequest(event) {
       result = await serverCall('saveSimpleRequest', data);
     }
 
-    showToast(result.message || '送出成功！');
+    if (!result || result.success !== true) {
+      throw new Error(result?.message || '資料儲存失敗。');
+    }
+
+    showToast(
+      result.message || (isEditing ? '修改成功！' : '需求回報送出成功！')
+    );
+
     resetRequestForm();
 
   } catch (error) {
@@ -593,6 +618,7 @@ async function submitRequest(event) {
     button.textContent = '送出需求回報';
   }
 }
+
 
 
 /******************************************************
@@ -629,15 +655,20 @@ function resetRequestForm() {
  * 查詢本人回報
  ******************************************************/
 
+
 async function loadMyRecords() {
   const container = document.getElementById('recordsContainer');
 
-  container.innerHTML = '<div class="empty-state">資料載入中...</div>';
+  container.textContent = '資料載入中...';
 
   try {
     const result = await serverCall('getMyRecords', idToken);
 
-    renderRecords(result.records || []);
+    if (!result || !Array.isArray(result.records)) {
+      throw new Error('回報資料格式不正確，請重新整理。');
+    }
+
+    renderRecords(result.records);
 
   } catch (error) {
     container.textContent = error.message || '查詢失敗。';
@@ -718,10 +749,12 @@ async function openEditModal(type, recordId) {
     const record = result.record;
 
     if (type === 'purchase') {
-      showPurchaseEditForm(record);
-    } else {
-      showRequestEditForm(record);
-    }
+  showPurchaseEditForm(record);
+} else if (type === 'request') {
+  showRequestEditForm(record);
+} else {
+  throw new Error('不合法的回報類型。');
+}
 
     document.getElementById('editModal').hidden = false;
 
@@ -743,7 +776,8 @@ function showPurchaseEditForm(record) {
 
       <div class="form-group">
         <label>採購日期</label>
-        <input id="editDate" type="date" value="${escapeHtml(formatDateInput(record.purchaseDate))}">
+        <input id="editDate" type="date" required
+  value="${escapeHtml(formatDateInput(record.purchaseDate))}">
       </div>
 
       <div class="form-group">
@@ -758,7 +792,7 @@ function showPurchaseEditForm(record) {
 
       <div class="form-group">
         <label>採購金額</label>
-        <input id="editAmount" type="number" min="0" step="0.01" required value="${escapeHtml(record.amount)}">
+        <input id="editAmount" type="number" min="0" max="999999999" step="0.01" required value="${escapeHtml(record.amount)}">
       </div>
 
       <div class="form-group">
@@ -820,10 +854,17 @@ function toggleEditEcoType() {
 }
 
 
+
 async function submitPurchaseEdit(event, recordId) {
   event.preventDefault();
 
+  const form = document.getElementById('editPurchaseForm');
+  const button = form.querySelector('button[type="submit"]');
+
   try {
+    button.disabled = true;
+    button.textContent = '儲存中...';
+
     const attachment = await readAttachment('editFile');
 
     const data = {
@@ -843,14 +884,23 @@ async function submitPurchaseEdit(event, recordId) {
 
     const result = await serverCall('updateMyRecord', data);
 
-    showToast(result.message);
+    if (!result || result.success !== true) {
+      throw new Error(result?.message || '修改未成功。');
+    }
+
+    showToast(result.message || '修改成功。');
     closeEditModal();
-    loadMyRecords();
+    await loadMyRecords();
 
   } catch (error) {
     showToast(error.message || '修改失敗。');
+
+  } finally {
+    button.disabled = false;
+    button.textContent = '儲存修改';
   }
 }
+
 
 
 function showRequestEditForm(record) {
@@ -865,7 +915,7 @@ function showRequestEditForm(record) {
 
       <div class="form-group">
         <label>需求類型</label>
-        <select id="editRequestType">
+        <select id="editRequestType" required>
           ${[
             '綠色採購諮詢',
             '環境改善建議',
@@ -903,10 +953,17 @@ function showRequestEditForm(record) {
 }
 
 
+
 async function submitRequestEdit(event, recordId) {
   event.preventDefault();
 
+  const form = document.getElementById('editRequestForm');
+  const button = form.querySelector('button[type="submit"]');
+
   try {
+    button.disabled = true;
+    button.textContent = '儲存中...';
+
     const attachment = await readAttachment('editFile');
 
     const data = {
@@ -922,14 +979,23 @@ async function submitRequestEdit(event, recordId) {
 
     const result = await serverCall('updateMyRecord', data);
 
-    showToast(result.message);
+    if (!result || result.success !== true) {
+      throw new Error(result?.message || '修改未成功。');
+    }
+
+    showToast(result.message || '修改成功。');
     closeEditModal();
-    loadMyRecords();
+    await loadMyRecords();
 
   } catch (error) {
     showToast(error.message || '修改失敗。');
+
+  } finally {
+    button.disabled = false;
+    button.textContent = '儲存修改';
   }
 }
+
 
 
 function closeEditModal() {
@@ -970,11 +1036,12 @@ function formatDateInput(value) {
 
   if (isNaN(date.getTime())) return '';
 
-  const year = date.getFullYear();
-  const month = String(date.getMonth() + 1).padStart(2, '0');
-  const day = String(date.getDate()).padStart(2, '0');
-
-  return `${year}-${month}-${day}`;
+  return new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Taipei',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit'
+  }).format(date);
 }
 
 
@@ -990,6 +1057,8 @@ function escapeHtml(value) {
 
 function showToast(message) {
   const toast = document.getElementById('toast');
+
+  if (!toast) return;
 
   toast.textContent = message;
   toast.classList.add('show');
