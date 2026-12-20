@@ -5,6 +5,8 @@
   <base target="_top">
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#2f6b45">
+
   <title>綠色採購回報系統</title>
 
   <script src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
@@ -44,17 +46,17 @@
         </div>
 
         <nav class="tab-nav">
-          <button class="tab-button active"
+          <button type="button" class="tab-button active"
             onclick="showTab('purchaseTab', this)">
             🌱 綠色採購
           </button>
 
-          <button class="tab-button"
+          <button type="button" class="tab-button"
             onclick="showTab('requestTab', this)">
             📝 簡易需求
           </button>
 
-          <button class="tab-button"
+          <button type="button" class="tab-button"
             onclick="showTab('recordsTab', this)">
             📋 我的回報
           </button>
@@ -78,7 +80,7 @@
             <div class="form-grid">
 
               <div class="form-group">
-                <label>填報姓名</label>
+                <label for="purchaseName">填報姓名</label>
                 <input id="purchaseName" readonly>
                 <small>由 LINE 登入資訊取得</small>
               </div>
@@ -86,6 +88,7 @@
               <div class="form-group">
                 <label for="purchaseDepartment">部門</label>
                 <input id="purchaseDepartment"
+                  maxlength="100"
                   placeholder="請輸入部門">
               </div>
 
@@ -96,13 +99,13 @@
 
               <div class="form-group">
                 <label for="supplier">供應商 *</label>
-                <input id="supplier" required
+                <input id="supplier" required maxlength="200"
                   placeholder="請輸入供應商名稱">
               </div>
 
               <div class="form-group">
                 <label for="itemName">採購品項 *</label>
-                <input id="itemName" required
+                <input id="itemName" required maxlength="200"
                   placeholder="例如：再生紙、節能設備">
               </div>
 
@@ -115,6 +118,7 @@
 
               <div class="form-group full-width">
                 <label>是否屬於綠色採購 *</label>
+
                 <div class="radio-cards">
                   <label class="radio-card">
                     <input type="radio" name="ecoDecision"
@@ -134,6 +138,7 @@
 
               <div id="ecoTypeGroup" class="form-group full-width">
                 <label for="ecoType">綠色採購類型 *</label>
+
                 <select id="ecoType">
                   <option value="">請選擇</option>
                   <option value="環保標章產品">環保標章產品</option>
@@ -148,6 +153,7 @@
               <div class="form-group full-width">
                 <label for="purchaseNote">備註</label>
                 <textarea id="purchaseNote" rows="3"
+                  maxlength="2000"
                   placeholder="其他補充說明..."></textarea>
               </div>
 
@@ -165,6 +171,7 @@
                 onclick="resetPurchaseForm()">
                 清除
               </button>
+
               <button type="submit" id="purchaseSubmit"
                 class="btn-primary">
                 送出採購回報
@@ -173,7 +180,6 @@
 
           </form>
         </section>
-
 
         <!-- 簡易需求回報 -->
         <section id="requestTab" class="tab-panel" hidden>
@@ -193,13 +199,14 @@
             <div class="form-grid">
 
               <div class="form-group">
-                <label>填報姓名</label>
+                <label for="requestName">填報姓名</label>
                 <input id="requestName" readonly>
               </div>
 
               <div class="form-group">
                 <label for="requestDepartment">部門</label>
                 <input id="requestDepartment"
+                  maxlength="100"
                   placeholder="請輸入部門">
               </div>
 
@@ -218,12 +225,14 @@
               <div class="form-group full-width">
                 <label for="requestContent">需求內容 *</label>
                 <textarea id="requestContent" rows="5"
-                  required placeholder="請描述您的需求..."></textarea>
+                  required maxlength="3000"
+                  placeholder="請描述您的需求..."></textarea>
               </div>
 
               <div class="form-group full-width">
                 <label for="requestNote">備註</label>
                 <textarea id="requestNote" rows="3"
+                  maxlength="2000"
                   placeholder="其他補充說明..."></textarea>
               </div>
 
@@ -241,6 +250,7 @@
                 onclick="resetRequestForm()">
                 清除
               </button>
+
               <button type="submit" id="requestSubmit"
                 class="btn-primary">
                 送出需求回報
@@ -249,7 +259,6 @@
 
           </form>
         </section>
-
 
         <!-- 我的回報 -->
         <section id="recordsTab" class="tab-panel" hidden>
@@ -260,7 +269,7 @@
               <p>查看您曾經送出的資料及目前處理狀態。</p>
             </div>
 
-            <button class="btn-secondary"
+            <button type="button" class="btn-secondary"
               onclick="loadMyRecords()">
               重新整理
             </button>
@@ -274,12 +283,15 @@
 
       </section>
 
-
       <section id="errorView" class="panel error-panel" hidden>
         <div class="error-icon">⚠️</div>
         <h2>無法使用系統</h2>
         <p id="errorMessage"></p>
         <p class="muted">如有疑問，請聯絡系統管理人員。</p>
+        <button type="button" class="btn-secondary"
+          onclick="location.reload()">
+          重新載入
+        </button>
       </section>
 
     </main>
@@ -291,41 +303,41 @@
 
   </div>
 
-
   <!-- 編輯資料視窗 -->
   <div id="editModal" class="modal" hidden>
     <div class="modal-card">
+
       <div class="modal-header">
         <h2>修改回報資料</h2>
-        <button class="modal-close"
+        <button type="button" class="modal-close"
           onclick="closeEditModal()">×</button>
       </div>
 
       <p id="editHint" class="muted"></p>
-
       <div id="editFormContainer"></div>
+
     </div>
   </div>
 
-
-  <div id="toast" class="toast" role="status"></div>
+  <div id="toast" class="toast" role="status"
+    aria-live="polite"></div>
 
 
 <script>
-
-/******************************************************
+/************************************************************
  * LIFF 設定
- ******************************************************/
+ ************************************************************/
 
 const LIFF_ID = '2012692981-cl2gbDBB';
 
 let idToken = '';
 let currentUser = null;
+let isLoadingRecords = false;
 
 
-/******************************************************
+/************************************************************
  * 初始化
- ******************************************************/
+ ************************************************************/
 
 document.addEventListener('DOMContentLoaded', initApp);
 
@@ -334,11 +346,11 @@ async function initApp() {
     await liff.init({ liffId: LIFF_ID });
 
     if (!liff.isLoggedIn()) {
-  liff.login({
-    redirectUri: window.location.href
-  });
-  return;
-}
+      liff.login({
+        redirectUri: window.location.href
+      });
+      return;
+    }
 
     idToken = liff.getIDToken();
 
@@ -346,10 +358,11 @@ async function initApp() {
       throw new Error('無法取得 LINE 登入憑證，請重新登入。');
     }
 
-    const result = await serverCall(
-      'getCurrentUser',
-      idToken
-    );
+    const result = await serverCall('getCurrentUser', idToken);
+
+    if (!result || !result.name) {
+      throw new Error('無法取得使用者資料，請重新登入。');
+    }
 
     currentUser = result;
 
@@ -376,31 +389,52 @@ async function initApp() {
 }
 
 
-/******************************************************
+/************************************************************
  * Apps Script 呼叫工具
- ******************************************************/
+ ************************************************************/
 
 function serverCall(functionName, ...args) {
+  const allowedFunctions = [
+    'getCurrentUser',
+    'savePurchase',
+    'saveSimpleRequest',
+    'getMyRecords',
+    'getMyRecord',
+    'updateMyRecord'
+  ];
+
+  if (!allowedFunctions.includes(functionName)) {
+    return Promise.reject(new Error('不允許呼叫此系統功能。'));
+  }
+
   return new Promise((resolve, reject) => {
     google.script.run
       .withSuccessHandler(resolve)
       .withFailureHandler(error => {
-        reject(new Error(error.message || '系統發生錯誤。'));
+        reject(new Error(
+          error && error.message
+            ? error.message
+            : '系統發生錯誤，請稍後再試。'
+        ));
       })[functionName](...args);
   });
 }
 
 
-/******************************************************
+/************************************************************
  * 頁籤切換
- ******************************************************/
+ ************************************************************/
 
 function showTab(tabId, button) {
   document.querySelectorAll('.tab-panel').forEach(panel => {
     panel.hidden = true;
   });
 
-  document.getElementById(tabId).hidden = false;
+  const target = document.getElementById(tabId);
+
+  if (!target) return;
+
+  target.hidden = false;
 
   document.querySelectorAll('.tab-button').forEach(btn => {
     btn.classList.remove('active');
@@ -414,19 +448,21 @@ function showTab(tabId, button) {
 }
 
 
-/******************************************************
+/************************************************************
  * 綠色採購類型控制
- ******************************************************/
+ ************************************************************/
 
 function toggleEcoType() {
-  const decision = document.querySelector(
+  const selected = document.querySelector(
     'input[name="ecoDecision"]:checked'
-  ).value;
+  );
 
   const group = document.getElementById('ecoTypeGroup');
   const select = document.getElementById('ecoType');
 
-  const enabled = decision === '是';
+  if (!selected || !group || !select) return;
+
+  const enabled = selected.value === '是';
 
   group.hidden = !enabled;
   select.required = enabled;
@@ -437,10 +473,9 @@ function toggleEcoType() {
 }
 
 
-/******************************************************
+/************************************************************
  * 附件讀取
- ******************************************************/
-
+ ************************************************************/
 
 function readAttachment(inputId) {
   return new Promise((resolve, reject) => {
@@ -453,19 +488,37 @@ function readAttachment(inputId) {
 
     const file = input.files[0];
 
-    const allowedTypes = [
-      'application/pdf',
-      'image/jpeg',
-      'image/png'
-    ];
+    const maxSize = 5 * 1024 * 1024;
 
-    if (!allowedTypes.includes(file.type)) {
+    const extension = file.name
+      .split('.')
+      .pop()
+      .toLowerCase();
+
+    const allowedExtensions = ['pdf', 'jpg', 'jpeg', 'png'];
+
+    if (!allowedExtensions.includes(extension)) {
       reject(new Error('僅允許 PDF、JPG、PNG 檔案。'));
       return;
     }
 
-    if (file.size <= 0 || file.size > 5 * 1024 * 1024) {
+    if (file.size <= 0 || file.size > maxSize) {
       reject(new Error('附件不可為空，且不可超過 5MB。'));
+      return;
+    }
+
+    const expectedMime = {
+      pdf: 'application/pdf',
+      jpg: 'image/jpeg',
+      jpeg: 'image/jpeg',
+      png: 'image/png'
+    };
+
+    if (
+      file.type &&
+      file.type !== expectedMime[extension]
+    ) {
+      reject(new Error('附件檔案類型與副檔名不符。'));
       return;
     }
 
@@ -482,7 +535,7 @@ function readAttachment(inputId) {
 
       resolve({
         name: file.name,
-        mimeType: file.type,
+        mimeType: expectedMime[extension],
         data: parts[1]
       });
     };
@@ -500,12 +553,17 @@ function readAttachment(inputId) {
 }
 
 
-
+/************************************************************
+ * 綠色採購送出
+ ************************************************************/
 
 async function submitPurchase(event) {
   event.preventDefault();
 
+  const form = document.getElementById('purchaseForm');
   const button = document.getElementById('purchaseSubmit');
+
+  if (!form.reportValidity()) return;
 
   try {
     button.disabled = true;
@@ -513,19 +571,25 @@ async function submitPurchase(event) {
 
     const attachment = await readAttachment('purchaseFile');
 
+    const selectedDecision = document.querySelector(
+      'input[name="ecoDecision"]:checked'
+    );
+
+    if (!selectedDecision) {
+      throw new Error('請選擇是否屬於綠色採購。');
+    }
+
     const data = {
-      idToken,
+      idToken: idToken,
       department: valueOf('purchaseDepartment'),
       purchaseDate: valueOf('purchaseDate'),
       supplier: valueOf('supplier'),
       itemName: valueOf('itemName'),
       amount: valueOf('amount'),
-      ecoDecision: document.querySelector(
-        'input[name="ecoDecision"]:checked'
-      ).value,
+      ecoDecision: selectedDecision.value,
       ecoType: valueOf('ecoType'),
       note: valueOf('purchaseNote'),
-      attachment
+      attachment: attachment
     };
 
     const recordId = valueOf('purchaseRecordId');
@@ -537,18 +601,23 @@ async function submitPurchase(event) {
       result = await serverCall('updateMyRecord', {
         ...data,
         type: 'purchase',
-        recordId
+        recordId: recordId
       });
     } else {
       result = await serverCall('savePurchase', data);
     }
 
     if (!result || result.success !== true) {
-      throw new Error(result?.message || '資料儲存失敗。');
+      throw new Error(
+        result && result.message
+          ? result.message
+          : '資料儲存失敗。'
+      );
     }
 
     showToast(
-      result.message || (isEditing ? '修改成功！' : '採購回報送出成功！')
+      result.message ||
+      (isEditing ? '修改成功！' : '採購回報送出成功！')
     );
 
     resetPurchaseForm();
@@ -563,12 +632,17 @@ async function submitPurchase(event) {
 }
 
 
-
+/************************************************************
+ * 簡易需求送出
+ ************************************************************/
 
 async function submitRequest(event) {
   event.preventDefault();
 
+  const form = document.getElementById('requestForm');
   const button = document.getElementById('requestSubmit');
+
+  if (!form.reportValidity()) return;
 
   try {
     button.disabled = true;
@@ -577,12 +651,12 @@ async function submitRequest(event) {
     const attachment = await readAttachment('requestFile');
 
     const data = {
-      idToken,
+      idToken: idToken,
       department: valueOf('requestDepartment'),
       requestType: valueOf('requestType'),
       content: valueOf('requestContent'),
       note: valueOf('requestNote'),
-      attachment
+      attachment: attachment
     };
 
     const recordId = valueOf('requestRecordId');
@@ -594,18 +668,23 @@ async function submitRequest(event) {
       result = await serverCall('updateMyRecord', {
         ...data,
         type: 'request',
-        recordId
+        recordId: recordId
       });
     } else {
       result = await serverCall('saveSimpleRequest', data);
     }
 
     if (!result || result.success !== true) {
-      throw new Error(result?.message || '資料儲存失敗。');
+      throw new Error(
+        result && result.message
+          ? result.message
+          : '資料儲存失敗。'
+      );
     }
 
     showToast(
-      result.message || (isEditing ? '修改成功！' : '需求回報送出成功！')
+      result.message ||
+      (isEditing ? '修改成功！' : '需求回報送出成功！')
     );
 
     resetRequestForm();
@@ -620,10 +699,9 @@ async function submitRequest(event) {
 }
 
 
-
-/******************************************************
+/************************************************************
  * 表單清除
- ******************************************************/
+ ************************************************************/
 
 function resetPurchaseForm() {
   document.getElementById('purchaseForm').reset();
@@ -651,14 +729,16 @@ function resetRequestForm() {
 }
 
 
-/******************************************************
+/************************************************************
  * 查詢本人回報
- ******************************************************/
-
+ ************************************************************/
 
 async function loadMyRecords() {
   const container = document.getElementById('recordsContainer');
 
+  if (isLoadingRecords) return;
+
+  isLoadingRecords = true;
   container.textContent = '資料載入中...';
 
   try {
@@ -671,7 +751,11 @@ async function loadMyRecords() {
     renderRecords(result.records);
 
   } catch (error) {
-    container.textContent = error.message || '查詢失敗。';
+    container.textContent =
+      error.message || '查詢失敗，請稍後再試。';
+
+  } finally {
+    isLoadingRecords = false;
   }
 }
 
@@ -679,13 +763,15 @@ async function loadMyRecords() {
 function renderRecords(records) {
   const container = document.getElementById('recordsContainer');
 
+  container.innerHTML = '';
+
   if (!records.length) {
-    container.innerHTML =
-      '<div class="empty-state">目前尚無回報資料。</div>';
+    const empty = document.createElement('div');
+    empty.className = 'empty-state';
+    empty.textContent = '目前尚無回報資料。';
+    container.appendChild(empty);
     return;
   }
-
-  container.innerHTML = '';
 
   records.forEach(record => {
     const card = document.createElement('div');
@@ -695,16 +781,20 @@ function renderRecords(records) {
       ? '🌱 綠色採購'
       : '📝 簡易需求';
 
-    const detail = record.type === 'purchase'
-      ? '品項：' + record.itemName +
-        '｜供應商：' + record.supplier
-      : '需求：' + record.requestType;
-
     const title = document.createElement('h3');
-    title.textContent = typeLabel + '｜' + record.recordId;
+    title.textContent =
+      typeLabel + '｜' + String(record.recordId || '');
 
-    const detailText = document.createElement('p');
-    detailText.textContent = detail;
+    const detail = document.createElement('p');
+
+    if (record.type === 'purchase') {
+      detail.textContent =
+        '品項：' + String(record.itemName || '') +
+        '｜供應商：' + String(record.supplier || '');
+    } else {
+      detail.textContent =
+        '需求：' + String(record.requestType || '');
+    }
 
     const status = document.createElement('span');
     status.className = 'status-badge';
@@ -715,6 +805,7 @@ function renderRecords(records) {
     date.textContent = formatDate(record.createdAt);
 
     const editButton = document.createElement('button');
+    editButton.type = 'button';
     editButton.className = 'btn-secondary';
     editButton.textContent = '修改資料';
 
@@ -722,19 +813,23 @@ function renderRecords(records) {
       openEditModal(record.type, record.recordId);
     });
 
-    card.append(title, detailText, status, date, editButton);
+    card.append(title, detail, status, date, editButton);
 
     container.appendChild(card);
   });
 }
 
 
-/******************************************************
+/************************************************************
  * 修改本人回報
- ******************************************************/
+ ************************************************************/
 
 async function openEditModal(type, recordId) {
   try {
+    if (!['purchase', 'request'].includes(type)) {
+      throw new Error('不合法的回報類型。');
+    }
+
     const result = await serverCall(
       'getMyRecord',
       idToken,
@@ -742,19 +837,20 @@ async function openEditModal(type, recordId) {
       recordId
     );
 
-    if (!result.record) {
+    if (!result || !result.record) {
       throw new Error('無法取得資料。');
     }
 
     const record = result.record;
 
     if (type === 'purchase') {
-  showPurchaseEditForm(record);
-} else if (type === 'request') {
-  showRequestEditForm(record);
-} else {
-  throw new Error('不合法的回報類型。');
-}
+      showPurchaseEditForm(record);
+    } else {
+      showRequestEditForm(record);
+    }
+
+    document.getElementById('editHint').textContent =
+      '回報編號：' + String(record.recordId || '');
 
     document.getElementById('editModal').hidden = false;
 
@@ -764,72 +860,110 @@ async function openEditModal(type, recordId) {
 }
 
 
+/************************************************************
+ * 綠色採購編輯表單
+ ************************************************************/
+
 function showPurchaseEditForm(record) {
   const container = document.getElementById('editFormContainer');
 
+  const ecoTypes = [
+    '環保標章產品',
+    '節能標章產品',
+    '省水標章產品',
+    '綠建材標章產品',
+    '碳足跡標籤產品',
+    '其他綠色採購'
+  ];
+
+  const ecoOptions = ecoTypes.map(item => {
+    const selected = record.ecoType === item ? 'selected' : '';
+
+    return `
+      <option value="${escapeHtml(item)}" ${selected}>
+        ${escapeHtml(item)}
+      </option>
+    `;
+  }).join('');
+
   container.innerHTML = `
     <form id="editPurchaseForm">
-      <div class="form-group">
-        <label>部門</label>
-        <input id="editDepartment" value="${escapeHtml(record.department)}">
-      </div>
 
       <div class="form-group">
-        <label>採購日期</label>
+        <label for="editDate">採購日期</label>
         <input id="editDate" type="date" required
-  value="${escapeHtml(formatDateInput(record.purchaseDate))}">
+          value="${escapeHtml(formatDateInput(record.purchaseDate))}">
       </div>
 
       <div class="form-group">
-        <label>供應商</label>
-        <input id="editSupplier" required value="${escapeHtml(record.supplier)}">
+        <label for="editSupplier">供應商</label>
+        <input id="editSupplier" required maxlength="200"
+          value="${escapeHtml(record.supplier)}">
       </div>
 
       <div class="form-group">
-        <label>採購品項</label>
-        <input id="editItemName" required value="${escapeHtml(record.itemName)}">
+        <label for="editItemName">採購品項</label>
+        <input id="editItemName" required maxlength="200"
+          value="${escapeHtml(record.itemName)}">
       </div>
 
       <div class="form-group">
-        <label>採購金額</label>
-        <input id="editAmount" type="number" min="0" max="999999999" step="0.01" required value="${escapeHtml(record.amount)}">
+        <label for="editAmount">採購金額</label>
+        <input id="editAmount" type="number"
+          min="0" max="999999999" step="0.01" required
+          value="${escapeHtml(record.amount)}">
       </div>
 
       <div class="form-group">
-        <label>是否為綠色採購</label>
-        <select id="editEcoDecision" onchange="toggleEditEcoType()">
-          <option value="是" ${record.ecoDecision === '是' ? 'selected' : ''}>是</option>
-          <option value="否" ${record.ecoDecision === '否' ? 'selected' : ''}>否</option>
+        <label for="editEcoDecision">是否為綠色採購</label>
+        <select id="editEcoDecision"
+          onchange="toggleEditEcoType()">
+          <option value="是"
+            ${record.ecoDecision === '是' ? 'selected' : ''}>
+            是
+          </option>
+          <option value="否"
+            ${record.ecoDecision === '否' ? 'selected' : ''}>
+            否
+          </option>
         </select>
       </div>
 
       <div class="form-group" id="editEcoGroup">
-        <label>綠色採購類型</label>
+        <label for="editEcoType">綠色採購類型</label>
         <select id="editEcoType">
           <option value="">請選擇</option>
-          ${[
-            '環保標章產品',
-            '節能標章產品',
-            '省水標章產品',
-            '綠建材標章產品',
-            '碳足跡標籤產品',
-            '其他綠色採購'
-          ].map(x => `<option value="${x}" ${record.ecoType === x ? 'selected' : ''}>${x}</option>`).join('')}
+          ${ecoOptions}
         </select>
       </div>
 
       <div class="form-group">
-        <label>備註</label>
-        <textarea id="editNote" rows="3">${escapeHtml(record.note)}</textarea>
+        <label for="editNote">備註</label>
+        <textarea id="editNote" rows="3"
+          maxlength="2000">${escapeHtml(record.note)}</textarea>
       </div>
 
       <div class="form-group">
-        <label>新增或更換附件</label>
-        <input id="editFile" type="file" accept=".pdf,.jpg,.jpeg,.png">
-        ${record.attachmentUrl ? '<p class="muted">已有附件，若不重新上傳會保留原附件。</p>' : ''}
+        <label for="editFile">新增或更換附件</label>
+        <input id="editFile" type="file"
+          accept=".pdf,.jpg,.jpeg,.png">
+
+        ${record.attachmentUrl
+          ? '<p class="muted">已有附件，若不重新上傳會保留原附件。</p>'
+          : ''}
       </div>
 
-      <button type="submit" class="btn-primary">儲存修改</button>
+      <div class="form-actions">
+        <button type="button" class="btn-secondary"
+          onclick="closeEditModal()">
+          取消
+        </button>
+
+        <button type="submit" class="btn-primary">
+          儲存修改
+        </button>
+      </div>
+
     </form>
   `;
 
@@ -843,23 +977,34 @@ function showPurchaseEditForm(record) {
 
 
 function toggleEditEcoType() {
-  const decision = document.getElementById('editEcoDecision').value;
+  const decision = document.getElementById('editEcoDecision');
   const group = document.getElementById('editEcoGroup');
   const select = document.getElementById('editEcoType');
 
-  group.hidden = decision !== '是';
-  select.required = decision === '是';
+  if (!decision || !group || !select) return;
 
-  if (decision !== '是') select.value = '';
+  const enabled = decision.value === '是';
+
+  group.hidden = !enabled;
+  select.required = enabled;
+
+  if (!enabled) {
+    select.value = '';
+  }
 }
 
 
+/************************************************************
+ * 儲存綠色採購修改
+ ************************************************************/
 
 async function submitPurchaseEdit(event, recordId) {
   event.preventDefault();
 
   const form = document.getElementById('editPurchaseForm');
   const button = form.querySelector('button[type="submit"]');
+
+  if (!form.reportValidity()) return;
 
   try {
     button.disabled = true;
@@ -868,10 +1013,9 @@ async function submitPurchaseEdit(event, recordId) {
     const attachment = await readAttachment('editFile');
 
     const data = {
-      idToken,
+      idToken: idToken,
       type: 'purchase',
-      recordId,
-      department: valueOf('editDepartment'),
+      recordId: recordId,
       purchaseDate: valueOf('editDate'),
       supplier: valueOf('editSupplier'),
       itemName: valueOf('editItemName'),
@@ -879,16 +1023,21 @@ async function submitPurchaseEdit(event, recordId) {
       ecoDecision: valueOf('editEcoDecision'),
       ecoType: valueOf('editEcoType'),
       note: valueOf('editNote'),
-      attachment
+      attachment: attachment
     };
 
     const result = await serverCall('updateMyRecord', data);
 
     if (!result || result.success !== true) {
-      throw new Error(result?.message || '修改未成功。');
+      throw new Error(
+        result && result.message
+          ? result.message
+          : '修改未成功。'
+      );
     }
 
     showToast(result.message || '修改成功。');
+
     closeEditModal();
     await loadMyRecords();
 
@@ -902,47 +1051,74 @@ async function submitPurchaseEdit(event, recordId) {
 }
 
 
+/************************************************************
+ * 簡易需求編輯表單
+ ************************************************************/
 
 function showRequestEditForm(record) {
   const container = document.getElementById('editFormContainer');
 
+  const requestTypes = [
+    '綠色採購諮詢',
+    '環境改善建議',
+    '資料補件',
+    '系統問題',
+    '其他'
+  ];
+
+  const requestOptions = requestTypes.map(item => {
+    const selected = record.requestType === item ? 'selected' : '';
+
+    return `
+      <option value="${escapeHtml(item)}" ${selected}>
+        ${escapeHtml(item)}
+      </option>
+    `;
+  }).join('');
+
   container.innerHTML = `
     <form id="editRequestForm">
-      <div class="form-group">
-        <label>部門</label>
-        <input id="editDepartment" value="${escapeHtml(record.department)}">
-      </div>
 
       <div class="form-group">
-        <label>需求類型</label>
+        <label for="editRequestType">需求類型</label>
         <select id="editRequestType" required>
-          ${[
-            '綠色採購諮詢',
-            '環境改善建議',
-            '資料補件',
-            '系統問題',
-            '其他'
-          ].map(x => `<option value="${x}" ${record.requestType === x ? 'selected' : ''}>${x}</option>`).join('')}
+          ${requestOptions}
         </select>
       </div>
 
       <div class="form-group">
-        <label>需求內容</label>
-        <textarea id="editContent" rows="5" required>${escapeHtml(record.content)}</textarea>
+        <label for="editContent">需求內容</label>
+        <textarea id="editContent" rows="5"
+          required maxlength="3000">${escapeHtml(record.content)}</textarea>
       </div>
 
       <div class="form-group">
-        <label>備註</label>
-        <textarea id="editNote" rows="3">${escapeHtml(record.note)}</textarea>
+        <label for="editNote">備註</label>
+        <textarea id="editNote" rows="3"
+          maxlength="2000">${escapeHtml(record.note)}</textarea>
       </div>
 
       <div class="form-group">
-        <label>新增或更換附件</label>
-        <input id="editFile" type="file" accept=".pdf,.jpg,.jpeg,.png">
-        ${record.attachmentUrl ? '<p class="muted">已有附件，若不重新上傳會保留原附件。</p>' : ''}
+        <label for="editFile">新增或更換附件</label>
+        <input id="editFile" type="file"
+          accept=".pdf,.jpg,.jpeg,.png">
+
+        ${record.attachmentUrl
+          ? '<p class="muted">已有附件，若不重新上傳會保留原附件。</p>'
+          : ''}
       </div>
 
-      <button type="submit" class="btn-primary">儲存修改</button>
+      <div class="form-actions">
+        <button type="button" class="btn-secondary"
+          onclick="closeEditModal()">
+          取消
+        </button>
+
+        <button type="submit" class="btn-primary">
+          儲存修改
+        </button>
+      </div>
+
     </form>
   `;
 
@@ -953,12 +1129,17 @@ function showRequestEditForm(record) {
 }
 
 
+/************************************************************
+ * 儲存簡易需求修改
+ ************************************************************/
 
 async function submitRequestEdit(event, recordId) {
   event.preventDefault();
 
   const form = document.getElementById('editRequestForm');
   const button = form.querySelector('button[type="submit"]');
+
+  if (!form.reportValidity()) return;
 
   try {
     button.disabled = true;
@@ -967,23 +1148,27 @@ async function submitRequestEdit(event, recordId) {
     const attachment = await readAttachment('editFile');
 
     const data = {
-      idToken,
+      idToken: idToken,
       type: 'request',
-      recordId,
-      department: valueOf('editDepartment'),
+      recordId: recordId,
       requestType: valueOf('editRequestType'),
       content: valueOf('editContent'),
       note: valueOf('editNote'),
-      attachment
+      attachment: attachment
     };
 
     const result = await serverCall('updateMyRecord', data);
 
     if (!result || result.success !== true) {
-      throw new Error(result?.message || '修改未成功。');
+      throw new Error(
+        result && result.message
+          ? result.message
+          : '修改未成功。'
+      );
     }
 
     showToast(result.message || '修改成功。');
+
     closeEditModal();
     await loadMyRecords();
 
@@ -997,19 +1182,27 @@ async function submitRequestEdit(event, recordId) {
 }
 
 
+/************************************************************
+ * 關閉編輯視窗
+ ************************************************************/
 
 function closeEditModal() {
   document.getElementById('editModal').hidden = true;
   document.getElementById('editFormContainer').innerHTML = '';
+  document.getElementById('editHint').textContent = '';
 }
 
 
-/******************************************************
+/************************************************************
  * 共用工具
- ******************************************************/
+ ************************************************************/
 
 function valueOf(id) {
-  return document.getElementById(id).value.trim();
+  const element = document.getElementById(id);
+
+  if (!element) return '';
+
+  return String(element.value || '').trim();
 }
 
 
@@ -1018,33 +1211,67 @@ function formatDate(value) {
 
   const date = new Date(value);
 
-  if (isNaN(date.getTime())) return String(value);
+  if (isNaN(date.getTime())) {
+    return String(value);
+  }
 
-  return date.toLocaleString('zh-TW');
+  return date.toLocaleString('zh-TW', {
+    timeZone: 'Asia/Taipei'
+  });
 }
 
 
+/*
+ * 日期欄位使用年月日字串處理，
+ * 避免直接解析 YYYY-MM-DD 造成時區日期偏移。
+ */
 function formatDateInput(value) {
   if (!value) return '';
 
-  if (typeof value === 'string' &&
-      /^\d{4}-\d{2}-\d{2}$/.test(value)) {
-    return value;
+  if (typeof value === 'string') {
+    const text = value.trim();
+
+    const directMatch = text.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+
+    if (directMatch) {
+      return text;
+    }
+
+    const slashMatch = text.match(/^(\d{4})\/(\d{1,2})\/(\d{1,2})$/);
+
+    if (slashMatch) {
+      return (
+        slashMatch[1] + '-' +
+        slashMatch[2].padStart(2, '0') + '-' +
+        slashMatch[3].padStart(2, '0')
+      );
+    }
   }
 
   const date = new Date(value);
 
   if (isNaN(date.getTime())) return '';
 
-  return new Intl.DateTimeFormat('en-CA', {
+  const parts = new Intl.DateTimeFormat('en-CA', {
     timeZone: 'Asia/Taipei',
     year: 'numeric',
     month: '2-digit',
     day: '2-digit'
-  }).format(date);
+  }).formatToParts(date);
+
+  const values = {};
+
+  parts.forEach(part => {
+    values[part.type] = part.value;
+  });
+
+  return values.year + '-' + values.month + '-' + values.day;
 }
 
 
+/*
+ * 動態產生 HTML 時，先對資料內容進行跳脫。
+ */
 function escapeHtml(value) {
   return String(value == null ? '' : value)
     .replace(/&/g, '&amp;')
@@ -1055,30 +1282,54 @@ function escapeHtml(value) {
 }
 
 
+/************************************************************
+ * 提示訊息
+ ************************************************************/
+
 function showToast(message) {
   const toast = document.getElementById('toast');
 
   if (!toast) return;
 
-  toast.textContent = message;
+  toast.textContent = String(message || '');
   toast.classList.add('show');
 
-  setTimeout(() => {
+  if (showToast.timer) {
+    clearTimeout(showToast.timer);
+  }
+
+  showToast.timer = setTimeout(() => {
     toast.classList.remove('show');
   }, 3000);
 }
 
+
+/************************************************************
+ * 初始化錯誤畫面
+ ************************************************************/
 
 function showError(message) {
   document.getElementById('loadingView').hidden = true;
   document.getElementById('appView').hidden = true;
   document.getElementById('errorView').hidden = false;
 
-  document.getElementById('errorMessage').textContent = message;
+  document.getElementById('errorMessage').textContent =
+    String(message || '系統初始化失敗。');
 }
+
+
+/************************************************************
+ * 編輯視窗背景點擊關閉
+ ************************************************************/
+
+document.getElementById('editModal')
+  .addEventListener('click', event => {
+    if (event.target.id === 'editModal') {
+      closeEditModal();
+    }
+  });
 
 </script>
 
 </body>
 </html>
-
