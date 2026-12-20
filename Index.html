@@ -298,7 +298,7 @@
 
     <footer class="app-footer">
       <p>🌱 綠色採購回報管理系統</p>
-      <p>Internal Use Only</p>
+      <p>LINE 登入後即可使用</p>
     </footer>
 
   </div>
@@ -322,22 +322,21 @@
   <div id="toast" class="toast" role="status"
     aria-live="polite"></div>
 
-
 <script>
-/************************************************************
+/**************************************************
  * LIFF 設定
- ************************************************************/
+ **************************************************/
 
 const LIFF_ID = '2012692981-cl2gbDBB';
 
 let idToken = '';
 let currentUser = null;
-let isLoadingRecords = false;
+let recordsLoadSequence = 0;
 
 
-/************************************************************
+/**************************************************
  * 初始化
- ************************************************************/
+ **************************************************/
 
 document.addEventListener('DOMContentLoaded', initApp);
 
@@ -360,23 +359,30 @@ async function initApp() {
 
     const result = await serverCall('getCurrentUser', idToken);
 
-    if (!result || !result.name) {
-      throw new Error('無法取得使用者資料，請重新登入。');
+    if (
+      !result ||
+      result.success !== true ||
+      !result.lineUserId
+    ) {
+      throw new Error('LINE 身分驗證失敗，請重新登入。');
     }
 
-    currentUser = result;
+    currentUser = {
+      ...result,
+      name: result.name || 'LINE 使用者'
+    };
 
     document.getElementById('userName').textContent =
-      result.name || 'LINE 使用者';
+      currentUser.name;
 
     document.getElementById('userInfo').textContent =
-      result.name || '已登入';
+      currentUser.name;
 
     document.getElementById('purchaseName').value =
-      result.name || '';
+      currentUser.name;
 
     document.getElementById('requestName').value =
-      result.name || '';
+      currentUser.name;
 
     document.getElementById('loadingView').hidden = true;
     document.getElementById('appView').hidden = false;
@@ -389,9 +395,9 @@ async function initApp() {
 }
 
 
-/************************************************************
+/**************************************************
  * Apps Script 呼叫工具
- ************************************************************/
+ **************************************************/
 
 function serverCall(functionName, ...args) {
   const allowedFunctions = [
@@ -421,9 +427,9 @@ function serverCall(functionName, ...args) {
 }
 
 
-/************************************************************
+/**************************************************
  * 頁籤切換
- ************************************************************/
+ **************************************************/
 
 function showTab(tabId, button) {
   document.querySelectorAll('.tab-panel').forEach(panel => {
@@ -440,7 +446,9 @@ function showTab(tabId, button) {
     btn.classList.remove('active');
   });
 
-  button.classList.add('active');
+  if (button) {
+    button.classList.add('active');
+  }
 
   if (tabId === 'recordsTab') {
     loadMyRecords();
@@ -448,9 +456,9 @@ function showTab(tabId, button) {
 }
 
 
-/************************************************************
+/**************************************************
  * 綠色採購類型控制
- ************************************************************/
+ **************************************************/
 
 function toggleEcoType() {
   const selected = document.querySelector(
@@ -473,9 +481,9 @@ function toggleEcoType() {
 }
 
 
-/************************************************************
+/**************************************************
  * 附件讀取
- ************************************************************/
+ **************************************************/
 
 function readAttachment(inputId) {
   return new Promise((resolve, reject) => {
@@ -487,7 +495,6 @@ function readAttachment(inputId) {
     }
 
     const file = input.files[0];
-
     const maxSize = 5 * 1024 * 1024;
 
     const extension = file.name
@@ -553,9 +560,9 @@ function readAttachment(inputId) {
 }
 
 
-/************************************************************
+/**************************************************
  * 綠色採購送出
- ************************************************************/
+ **************************************************/
 
 async function submitPurchase(event) {
   event.preventDefault();
@@ -632,9 +639,9 @@ async function submitPurchase(event) {
 }
 
 
-/************************************************************
+/**************************************************
  * 簡易需求送出
- ************************************************************/
+ **************************************************/
 
 async function submitRequest(event) {
   event.preventDefault();
@@ -699,9 +706,9 @@ async function submitRequest(event) {
 }
 
 
-/************************************************************
+/**************************************************
  * 表單清除
- ************************************************************/
+ **************************************************/
 
 function resetPurchaseForm() {
   document.getElementById('purchaseForm').reset();
@@ -729,20 +736,23 @@ function resetRequestForm() {
 }
 
 
-/************************************************************
+/**************************************************
  * 查詢本人回報
- ************************************************************/
+ **************************************************/
 
 async function loadMyRecords() {
   const container = document.getElementById('recordsContainer');
 
-  if (isLoadingRecords) return;
+  // 使用請求序號，避免較早發出的查詢覆蓋較新的結果。
+  const requestSequence = ++recordsLoadSequence;
 
-  isLoadingRecords = true;
   container.textContent = '資料載入中...';
 
   try {
     const result = await serverCall('getMyRecords', idToken);
+
+    // 若已有更新的查詢，忽略這次較舊的回應。
+    if (requestSequence !== recordsLoadSequence) return;
 
     if (!result || !Array.isArray(result.records)) {
       throw new Error('回報資料格式不正確，請重新整理。');
@@ -751,11 +761,10 @@ async function loadMyRecords() {
     renderRecords(result.records);
 
   } catch (error) {
+    if (requestSequence !== recordsLoadSequence) return;
+
     container.textContent =
       error.message || '查詢失敗，請稍後再試。';
-
-  } finally {
-    isLoadingRecords = false;
   }
 }
 
@@ -814,15 +823,14 @@ function renderRecords(records) {
     });
 
     card.append(title, detail, status, date, editButton);
-
     container.appendChild(card);
   });
 }
 
 
-/************************************************************
+/**************************************************
  * 修改本人回報
- ************************************************************/
+ **************************************************/
 
 async function openEditModal(type, recordId) {
   try {
@@ -860,9 +868,9 @@ async function openEditModal(type, recordId) {
 }
 
 
-/************************************************************
+/**************************************************
  * 綠色採購編輯表單
- ************************************************************/
+ **************************************************/
 
 function showPurchaseEditForm(record) {
   const container = document.getElementById('editFormContainer');
@@ -994,9 +1002,9 @@ function toggleEditEcoType() {
 }
 
 
-/************************************************************
+/**************************************************
  * 儲存綠色採購修改
- ************************************************************/
+ **************************************************/
 
 async function submitPurchaseEdit(event, recordId) {
   event.preventDefault();
@@ -1051,9 +1059,9 @@ async function submitPurchaseEdit(event, recordId) {
 }
 
 
-/************************************************************
+/**************************************************
  * 簡易需求編輯表單
- ************************************************************/
+ **************************************************/
 
 function showRequestEditForm(record) {
   const container = document.getElementById('editFormContainer');
@@ -1129,9 +1137,9 @@ function showRequestEditForm(record) {
 }
 
 
-/************************************************************
+/**************************************************
  * 儲存簡易需求修改
- ************************************************************/
+ **************************************************/
 
 async function submitRequestEdit(event, recordId) {
   event.preventDefault();
@@ -1182,9 +1190,9 @@ async function submitRequestEdit(event, recordId) {
 }
 
 
-/************************************************************
+/**************************************************
  * 關閉編輯視窗
- ************************************************************/
+ **************************************************/
 
 function closeEditModal() {
   document.getElementById('editModal').hidden = true;
@@ -1193,9 +1201,9 @@ function closeEditModal() {
 }
 
 
-/************************************************************
+/**************************************************
  * 共用工具
- ************************************************************/
+ **************************************************/
 
 function valueOf(id) {
   const element = document.getElementById(id);
@@ -1282,9 +1290,9 @@ function escapeHtml(value) {
 }
 
 
-/************************************************************
+/**************************************************
  * 提示訊息
- ************************************************************/
+ **************************************************/
 
 function showToast(message) {
   const toast = document.getElementById('toast');
@@ -1304,9 +1312,9 @@ function showToast(message) {
 }
 
 
-/************************************************************
+/**************************************************
  * 初始化錯誤畫面
- ************************************************************/
+ **************************************************/
 
 function showError(message) {
   document.getElementById('loadingView').hidden = true;
@@ -1318,16 +1326,19 @@ function showError(message) {
 }
 
 
-/************************************************************
+/**************************************************
  * 編輯視窗背景點擊關閉
- ************************************************************/
+ **************************************************/
 
-document.getElementById('editModal')
-  .addEventListener('click', event => {
-    if (event.target.id === 'editModal') {
+const editModal = document.getElementById('editModal');
+
+if (editModal) {
+  editModal.addEventListener('click', event => {
+    if (event.target === editModal) {
       closeEditModal();
     }
   });
+}
 
 </script>
 
