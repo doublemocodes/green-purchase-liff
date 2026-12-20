@@ -791,7 +791,12 @@ input[type="file"]::file-selector-button {
   transition: 0.25s;
   text-align: center;
 }
+.toast {
+  overflow-wrap: anywhere;
+  line-height: 1.5;
+}
 
+  
 .toast.show {
   opacity: 1;
   transform: translate(-50%, 0);
@@ -977,6 +982,11 @@ input[type="file"]::file-selector-button {
   }
 
   .modal {
+  align-items: flex-start;
+  padding: 8px;
+  }
+  
+  .modal {
     align-items: flex-end;
     padding: 8px;
   }
@@ -998,6 +1008,19 @@ input[type="file"]::file-selector-button {
 
 }
 
+  input:invalid:not(:placeholder-shown),
+textarea:invalid:not(:placeholder-shown),
+select:invalid {
+  border-color: #d66b63;
+}
+
+button:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible {
+  outline: 3px solid rgba(75,155,112,0.25);
+  outline-offset: 2px;
+}
 
 /******************************************************
  * 輔助設定
