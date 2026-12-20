@@ -912,8 +912,13 @@ function adminLogout(token) {
 /******************************************************
  * 十一、管理員查詢全部資料
  ******************************************************/
-
 function getAdminData(token) {
+  if (!verifyAdmin_(token)) {
+    throw new Error('登入已失效，請重新登入。');
+  }
+
+  // 這裡保留你原本 getAdminData 的資料讀取程式
+  function getAdminData(token) {
   verifyAdmin_(token);
 
   const purchaseSheet = getSheet_(CONFIG.PURCHASE_SHEET);
@@ -959,6 +964,7 @@ function getAdminData(token) {
     }))
   };
 }
+}
 
 
 /******************************************************
@@ -972,6 +978,12 @@ function getAdminData(token) {
  * token、type、recordId、status、accountingStatus
  */
 function adminUpdateStatus(data) {
+  if (!data || !verifyAdmin_(data.token)) {
+    throw new Error('登入已失效，請重新登入。');
+  }
+
+  // 這裡保留你原本 adminUpdateStatus 的狀態更新程式
+  function adminUpdateStatus(data) {
   verifyAdmin_(data.token);
 
   const isPurchase = data.type === 'purchase';
@@ -1044,4 +1056,4 @@ function adminUpdateStatus(data) {
 
   throw new Error('找不到指定的回報資料。');
 }
-
+}
