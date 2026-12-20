@@ -6,7 +6,6 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>綠色採購管理後台</title>
-
   <?!= include('Styles'); ?>
 </head>
 
@@ -26,7 +25,7 @@
 
   <main class="main-content">
 
-    <!-- 登入區 -->
+    <!-- 管理員登入 -->
     <section id="loginView" class="panel login-panel">
       <div class="login-icon">🔐</div>
       <h1>管理員登入</h1>
@@ -40,6 +39,7 @@
             type="password"
             autocomplete="current-password"
             placeholder="請輸入管理員 PIN"
+            maxlength="128"
             required
           >
         </div>
@@ -49,7 +49,6 @@
         </button>
       </form>
     </section>
-
 
     <!-- 管理區 -->
     <section id="adminView" hidden>
@@ -61,11 +60,10 @@
           <p>管理及追蹤所有綠色採購與需求回報。</p>
         </div>
 
-        <button class="btn-secondary" onclick="logoutAdmin()">
+        <button type="button" class="btn-secondary" onclick="logoutAdmin()">
           登出
         </button>
       </div>
-
 
       <!-- 統計 -->
       <div class="stats-grid">
@@ -96,20 +94,24 @@
 
       </div>
 
-
       <!-- 管理頁籤 -->
       <nav class="tab-nav">
-        <button class="tab-button active"
-          onclick="switchAdminTab('purchaseAdminTab', this)">
+        <button
+          type="button"
+          class="tab-button active"
+          onclick="switchAdminTab('purchaseAdminTab', this)"
+        >
           🌱 採購回報
         </button>
 
-        <button class="tab-button"
-          onclick="switchAdminTab('requestAdminTab', this)">
+        <button
+          type="button"
+          class="tab-button"
+          onclick="switchAdminTab('requestAdminTab', this)"
+        >
           📝 簡易需求
         </button>
       </nav>
-
 
       <!-- 採購回報 -->
       <section id="purchaseAdminTab" class="tab-panel">
@@ -120,7 +122,11 @@
             <p>檢視採購資料及更新案件處理狀態。</p>
           </div>
 
-          <button class="btn-secondary" onclick="loadAdminData()">
+          <button
+            type="button"
+            class="btn-secondary"
+            onclick="loadAdminData()"
+          >
             重新整理
           </button>
         </div>
@@ -128,12 +134,15 @@
         <div class="filter-bar">
           <input
             id="purchaseSearch"
+            type="search"
             placeholder="搜尋編號、姓名、部門、品項..."
             oninput="renderPurchaseTable()"
           >
 
-          <select id="purchaseStatusFilter"
-            onchange="renderPurchaseTable()">
+          <select
+            id="purchaseStatusFilter"
+            onchange="renderPurchaseTable()"
+          >
             <option value="">全部狀態</option>
             <option value="待處理">待處理</option>
             <option value="處理中">處理中</option>
@@ -148,7 +157,6 @@
 
       </section>
 
-
       <!-- 簡易需求 -->
       <section id="requestAdminTab" class="tab-panel" hidden>
 
@@ -158,7 +166,11 @@
             <p>檢視需求內容及更新處理進度。</p>
           </div>
 
-          <button class="btn-secondary" onclick="loadAdminData()">
+          <button
+            type="button"
+            class="btn-secondary"
+            onclick="loadAdminData()"
+          >
             重新整理
           </button>
         </div>
@@ -166,12 +178,15 @@
         <div class="filter-bar">
           <input
             id="requestSearch"
+            type="search"
             placeholder="搜尋編號、姓名、部門、需求..."
             oninput="renderRequestTable()"
           >
 
-          <select id="requestStatusFilter"
-            onchange="renderRequestTable()">
+          <select
+            id="requestStatusFilter"
+            onchange="renderRequestTable()"
+          >
             <option value="">全部狀態</option>
             <option value="待處理">待處理</option>
             <option value="處理中">處理中</option>
@@ -197,14 +212,18 @@
 
 </div>
 
-
 <!-- 案件編輯視窗 -->
 <div id="detailModal" class="modal" hidden>
   <div class="modal-card modal-wide">
 
     <div class="modal-header">
       <h2>案件處理</h2>
-      <button class="modal-close" onclick="closeDetail()">×</button>
+      <button
+        type="button"
+        class="modal-close"
+        onclick="closeDetail()"
+        aria-label="關閉"
+      >×</button>
     </div>
 
     <div id="detailContent"></div>
@@ -216,7 +235,7 @@
 
       <div class="form-group">
         <label for="detailStatus">處理狀態</label>
-        <select id="detailStatus">
+        <select id="detailStatus" required>
           <option value="待處理">待處理</option>
           <option value="處理中">處理中</option>
           <option value="已完成">已完成</option>
@@ -234,13 +253,19 @@
       </div>
 
       <div class="form-actions">
-        <button type="button" class="btn-secondary"
-          onclick="closeDetail()">
+        <button
+          type="button"
+          class="btn-secondary"
+          onclick="closeDetail()"
+        >
           取消
         </button>
 
-        <button type="submit" id="saveStatusButton"
-          class="btn-primary">
+        <button
+          type="submit"
+          id="saveStatusButton"
+          class="btn-primary"
+        >
           儲存處理結果
         </button>
       </div>
@@ -250,52 +275,131 @@
   </div>
 </div>
 
-
-<div id="toast" class="toast" role="status"></div>
-
+<div id="toast" class="toast" role="status" aria-live="polite"></div>
 
 <script>
+'use strict';
 
-/******************************************************
- * 管理員狀態
- ******************************************************/
+/* =========================================
+   管理員狀態
+========================================= */
 
 let adminToken = '';
+
 let adminData = {
   purchases: [],
   requests: []
 };
 
+let toastTimer = null;
 
-/******************************************************
- * 登入
- ******************************************************/
+const ALLOWED_SERVER_FUNCTIONS = [
+  'adminLogin',
+  'adminLogout',
+  'getAdminData',
+  'adminUpdateStatus'
+];
 
+const ALLOWED_STATUSES = [
+  '待處理',
+  '處理中',
+  '已完成',
+  '退回補件'
+];
+
+const ALLOWED_ACCOUNTING_STATUSES = [
+  '待會計認定',
+  '認定符合',
+  '認定不符合'
+];
+
+
+/* =========================================
+   Apps Script 後端呼叫
+========================================= */
+
+function serverCall(functionName, ...args) {
+
+  if (!ALLOWED_SERVER_FUNCTIONS.includes(functionName)) {
+    return Promise.reject(
+      new Error('不允許呼叫此系統功能。')
+    );
+  }
+
+  if (
+    typeof google === 'undefined' ||
+    !google.script ||
+    !google.script.run
+  ) {
+    return Promise.reject(
+      new Error('無法連線至系統伺服器，請重新整理頁面。')
+    );
+  }
+
+  return new Promise((resolve, reject) => {
+
+    const runner = google.script.run
+      .withSuccessHandler(resolve)
+      .withFailureHandler(error => {
+
+        reject(
+          new Error(
+            error && error.message
+              ? error.message
+              : '系統發生錯誤，請稍後再試。'
+          )
+        );
+
+      });
+
+    runner[functionName](...args);
+
+  });
+}
+
+
+/* =========================================
+   管理員登入
+========================================= */
 
 document.getElementById('loginForm')
   .addEventListener('submit', async function(event) {
+
     event.preventDefault();
 
     const button = document.getElementById('loginButton');
     const pinInput = document.getElementById('adminPin');
     const pin = pinInput.value;
 
+    if (!pin || pin.length > 128) {
+      showToast('請輸入有效的管理員 PIN。');
+      return;
+    }
+
     try {
+
       button.disabled = true;
       button.textContent = '登入中...';
 
       const result = await serverCall('adminLogin', pin);
 
-      // 必須確認後端明確回傳成功
-      if (!result || result.success !== true || !result.token) {
+      if (
+        !result ||
+        result.success !== true ||
+        typeof result.token !== 'string' ||
+        !result.token
+      ) {
+
         showToast(
-          result?.message || '管理員登入失敗。'
+          result && result.message
+            ? result.message
+            : '管理員登入失敗。'
         );
+
         pinInput.value = '';
         return;
       }
 
-      // 保存管理員 Token
       adminToken = result.token;
       pinInput.value = '';
 
@@ -305,26 +409,38 @@ document.getElementById('loginForm')
       document.getElementById('adminStatus').textContent =
         '管理員已登入';
 
-      showToast('登入成功，歡迎使用管理後台。');
+      showToast('登入成功，正在載入管理資料。');
 
-      await loadAdminData();
+      const loaded = await loadAdminData();
+
+      if (loaded) {
+        showToast('登入成功，歡迎使用管理後台。');
+      }
 
     } catch (error) {
-      showToast(error.message || '登入失敗。');
+
+      showToast(
+        error.message || '登入失敗，請稍後再試。'
+      );
+
+      pinInput.value = '';
 
     } finally {
+
       button.disabled = false;
       button.textContent = '登入管理後台';
+
     }
+
   });
 
 
-/******************************************************
- * 登出
- ******************************************************/
-
+/* =========================================
+   登出
+========================================= */
 
 async function logoutAdmin() {
+
   const token = adminToken;
 
   // 先清除前端登入狀態
@@ -342,42 +458,74 @@ async function logoutAdmin() {
   document.getElementById('adminStatus').textContent =
     '管理員尚未登入';
 
+  document.getElementById('purchaseCount').textContent = '0';
+  document.getElementById('requestCount').textContent = '0';
+  document.getElementById('pendingCount').textContent = '0';
+  document.getElementById('completedCount').textContent = '0';
+
   closeDetail();
+
+  document.getElementById('purchaseTableContainer').innerHTML =
+    '<div class="empty-state">請先登入管理後台。</div>';
+
+  document.getElementById('requestTableContainer').innerHTML =
+    '<div class="empty-state">請先登入管理後台。</div>';
 
   // 通知後端撤銷 Token
   if (token) {
+
     try {
+
       await serverCall('adminLogout', token);
+
     } catch (error) {
-      console.error('後端登出通知失敗', error);
+
+      console.error('後端登出通知失敗：', error);
+
     }
+
   }
 
   showToast('已登出管理後台。');
+
 }
 
 
-/******************************************************
- * Apps Script 呼叫
- ******************************************************/
+/* =========================================
+   Token 失效處理
+========================================= */
 
-function serverCall(functionName, ...args) {
-  return new Promise((resolve, reject) => {
-    google.script.run
-      .withSuccessHandler(resolve)
-      .withFailureHandler(error => {
-        reject(new Error(error.message || '系統發生錯誤。'));
-      })[functionName](...args);
-  });
+function isAuthenticationError(error) {
+
+  const message = error && error.message
+    ? error.message
+    : '';
+
+  return (
+    message.includes('登入') ||
+    message.includes('Token') ||
+    message.includes('token') ||
+    message.includes('逾期') ||
+    message.includes('驗證失敗') ||
+    message.includes('未授權')
+  );
+
 }
 
 
-/******************************************************
- * 載入管理資料
- ******************************************************/
+/* =========================================
+   載入管理資料
+========================================= */
 
 async function loadAdminData() {
+
+  if (!adminToken) {
+    showToast('請先登入管理後台。');
+    return false;
+  }
+
   try {
+
     const result = await serverCall(
       'getAdminData',
       adminToken
@@ -388,37 +536,46 @@ async function loadAdminData() {
       !Array.isArray(result.purchases) ||
       !Array.isArray(result.requests)
     ) {
+
       throw new Error('管理資料格式不正確，請重新登入。');
+
     }
 
-    adminData = result;
+    adminData = {
+      purchases: result.purchases,
+      requests: result.requests
+    };
 
     updateStatistics();
+
     renderPurchaseTable();
     renderRequestTable();
 
-  } catch (error) {
-    showToast(error.message || '資料載入失敗。');
+    return true;
 
-    // Token 失效時，返回登入畫面
-    if (
-      error.message &&
-      (
-        error.message.indexOf('登入') !== -1 ||
-        error.message.indexOf('Token') !== -1
-      )
-    ) {
-      logoutAdmin();
+  } catch (error) {
+
+    showToast(
+      error.message || '管理資料載入失敗。'
+    );
+
+    if (isAuthenticationError(error)) {
+      await logoutAdmin();
     }
+
+    return false;
+
   }
+
 }
 
 
-/******************************************************
- * 統計資訊
- ******************************************************/
+/* =========================================
+   統計資訊
+========================================= */
 
 function updateStatistics() {
+
   const purchases = adminData.purchases || [];
   const requests = adminData.requests || [];
 
@@ -431,18 +588,33 @@ function updateStatistics() {
     requests.length;
 
   document.getElementById('pendingCount').textContent =
-    allRecords.filter(x => x.status === '待處理').length;
+    allRecords.filter(record =>
+      (record.status || '待處理') === '待處理'
+    ).length;
 
   document.getElementById('completedCount').textContent =
-    allRecords.filter(x => x.status === '已完成').length;
+    allRecords.filter(record =>
+      record.status === '已完成'
+    ).length;
+
 }
 
 
-/******************************************************
- * 管理頁籤
- ******************************************************/
+/* =========================================
+   管理頁籤
+========================================= */
 
 function switchAdminTab(tabId, button) {
+
+  const allowedTabs = [
+    'purchaseAdminTab',
+    'requestAdminTab'
+  ];
+
+  if (!allowedTabs.includes(tabId)) {
+    return;
+  }
+
   document.querySelectorAll('#adminView .tab-panel')
     .forEach(panel => {
       panel.hidden = true;
@@ -455,45 +627,112 @@ function switchAdminTab(tabId, button) {
       btn.classList.remove('active');
     });
 
-  button.classList.add('active');
+  if (button) {
+    button.classList.add('active');
+  }
+
 }
 
 
-/******************************************************
- * 採購資料表
- ******************************************************/
+/* =========================================
+   共用搜尋工具
+========================================= */
+
+function normalizeSearchText(value) {
+
+  return String(value == null ? '' : value)
+    .toLocaleLowerCase('zh-TW')
+    .trim();
+
+}
+
+function matchesSearch(record, fields, search, statusFilter) {
+
+  const text = fields
+    .map(field => record[field] == null ? '' : record[field])
+    .join(' ');
+
+  const normalizedText = normalizeSearchText(text);
+
+  return (
+    (!search || normalizedText.includes(search)) &&
+    (!statusFilter || (record.status || '待處理') === statusFilter)
+  );
+
+}
+
+
+/* =========================================
+   建立狀態標籤
+========================================= */
+
+function createStatusBadge(status) {
+
+  const badge = document.createElement('span');
+
+  badge.className = 'status-badge';
+  badge.textContent = status || '待處理';
+
+  return badge;
+
+}
+
+
+/* =========================================
+   建立表格儲存格
+========================================= */
+
+function createTextCell(value) {
+
+  const td = document.createElement('td');
+
+  td.textContent = value == null ? '' : String(value);
+
+  return td;
+
+}
+
+
+/* =========================================
+   採購資料表
+========================================= */
 
 function renderPurchaseTable() {
+
   const container = document.getElementById(
     'purchaseTableContainer'
   );
 
-  const search = document.getElementById(
-    'purchaseSearch'
-  ).value.toLowerCase();
+  const search = normalizeSearchText(
+    document.getElementById('purchaseSearch').value
+  );
 
   const statusFilter = document.getElementById(
     'purchaseStatusFilter'
   ).value;
 
   const records = adminData.purchases.filter(record => {
-    const text = [
-      record.recordId,
-      record.name,
-      record.department,
-      record.itemName,
-      record.supplier
-    ].join(' ').toLowerCase();
 
-    return (
-      (!search || text.includes(search)) &&
-      (!statusFilter || record.status === statusFilter)
+    return matchesSearch(
+      record,
+      [
+        'recordId',
+        'name',
+        'department',
+        'itemName',
+        'supplier'
+      ],
+      search,
+      statusFilter
     );
+
   });
 
   if (!records.length) {
+
     container.innerHTML =
       '<div class="empty-state">沒有符合條件的採購回報。</div>';
+
     return;
   }
 
@@ -501,50 +740,57 @@ function renderPurchaseTable() {
   table.className = 'data-table';
 
   const thead = document.createElement('thead');
-  thead.innerHTML = `
-    <tr>
-      <th>回報編號</th>
-      <th>填報人</th>
-      <th>部門</th>
-      <th>品項</th>
-      <th>金額</th>
-      <th>處理狀態</th>
-      <th>操作</th>
-    </tr>
-  `;
+  const headerRow = document.createElement('tr');
+
+  [
+    '回報編號',
+    '填報人',
+    '部門',
+    '品項',
+    '金額',
+    '處理狀態',
+    '操作'
+  ].forEach(text => {
+
+    const th = document.createElement('th');
+    th.textContent = text;
+    headerRow.appendChild(th);
+
+  });
+
+  thead.appendChild(headerRow);
 
   const tbody = document.createElement('tbody');
 
   records.forEach(record => {
+
     const tr = document.createElement('tr');
 
-    const cells = [
-      record.recordId,
-      record.name,
-      record.department,
-      record.itemName,
-      Number(record.amount || 0).toLocaleString('zh-TW'),
-      record.status
-    ];
+    tr.appendChild(createTextCell(record.recordId));
+    tr.appendChild(createTextCell(record.name));
+    tr.appendChild(createTextCell(record.department));
+    tr.appendChild(createTextCell(record.itemName));
 
-    cells.forEach((value, index) => {
-      const td = document.createElement('td');
+    const amount = Number(record.amount);
 
-      if (index === 5) {
-        const badge = document.createElement('span');
-        badge.className = 'status-badge';
-        badge.textContent = value || '待處理';
-        td.appendChild(badge);
-      } else {
-        td.textContent = value == null ? '' : value;
-      }
+    tr.appendChild(
+      createTextCell(
+        Number.isFinite(amount)
+          ? amount.toLocaleString('zh-TW')
+          : ''
+      )
+    );
 
-      tr.appendChild(td);
-    });
+    const statusCell = document.createElement('td');
+    statusCell.appendChild(
+      createStatusBadge(record.status)
+    );
+    tr.appendChild(statusCell);
 
     const actionCell = document.createElement('td');
     const button = document.createElement('button');
 
+    button.type = 'button';
     button.className = 'btn-small';
     button.textContent = '查看 / 處理';
 
@@ -556,50 +802,57 @@ function renderPurchaseTable() {
     tr.appendChild(actionCell);
 
     tbody.appendChild(tr);
+
   });
 
   table.append(thead, tbody);
 
   container.innerHTML = '';
   container.appendChild(table);
+
 }
 
 
-/******************************************************
- * 簡易需求資料表
- ******************************************************/
+/* =========================================
+   簡易需求資料表
+========================================= */
 
 function renderRequestTable() {
+
   const container = document.getElementById(
     'requestTableContainer'
   );
 
-  const search = document.getElementById(
-    'requestSearch'
-  ).value.toLowerCase();
+  const search = normalizeSearchText(
+    document.getElementById('requestSearch').value
+  );
 
   const statusFilter = document.getElementById(
     'requestStatusFilter'
   ).value;
 
   const records = adminData.requests.filter(record => {
-    const text = [
-      record.recordId,
-      record.name,
-      record.department,
-      record.requestType,
-      record.content
-    ].join(' ').toLowerCase();
 
-    return (
-      (!search || text.includes(search)) &&
-      (!statusFilter || record.status === statusFilter)
+    return matchesSearch(
+      record,
+      [
+        'recordId',
+        'name',
+        'department',
+        'requestType',
+        'content'
+      ],
+      search,
+      statusFilter
     );
+
   });
 
   if (!records.length) {
+
     container.innerHTML =
       '<div class="empty-state">沒有符合條件的需求回報。</div>';
+
     return;
   }
 
@@ -607,47 +860,46 @@ function renderRequestTable() {
   table.className = 'data-table';
 
   const thead = document.createElement('thead');
+  const headerRow = document.createElement('tr');
 
-  thead.innerHTML = `
-    <tr>
-      <th>回報編號</th>
-      <th>填報人</th>
-      <th>部門</th>
-      <th>需求類型</th>
-      <th>處理狀態</th>
-      <th>操作</th>
-    </tr>
-  `;
+  [
+    '回報編號',
+    '填報人',
+    '部門',
+    '需求類型',
+    '處理狀態',
+    '操作'
+  ].forEach(text => {
+
+    const th = document.createElement('th');
+    th.textContent = text;
+    headerRow.appendChild(th);
+
+  });
+
+  thead.appendChild(headerRow);
 
   const tbody = document.createElement('tbody');
 
   records.forEach(record => {
+
     const tr = document.createElement('tr');
 
-    [
-      record.recordId,
-      record.name,
-      record.department,
-      record.requestType,
-      record.status
-    ].forEach((value, index) => {
-      const td = document.createElement('td');
+    tr.appendChild(createTextCell(record.recordId));
+    tr.appendChild(createTextCell(record.name));
+    tr.appendChild(createTextCell(record.department));
+    tr.appendChild(createTextCell(record.requestType));
 
-      if (index === 4) {
-        const badge = document.createElement('span');
-        badge.className = 'status-badge';
-        badge.textContent = value || '待處理';
-        td.appendChild(badge);
-      } else {
-        td.textContent = value == null ? '' : value;
-      }
-
-      tr.appendChild(td);
-    });
+    const statusCell = document.createElement('td');
+    statusCell.appendChild(
+      createStatusBadge(record.status)
+    );
+    tr.appendChild(statusCell);
 
     const actionCell = document.createElement('td');
     const button = document.createElement('button');
 
+    button.type = 'button';
     button.className = 'btn-small';
     button.textContent = '查看 / 處理';
 
@@ -659,31 +911,62 @@ function renderRequestTable() {
     tr.appendChild(actionCell);
 
     tbody.appendChild(tr);
+
   });
 
   table.append(thead, tbody);
 
   container.innerHTML = '';
   container.appendChild(table);
+
 }
 
 
-/******************************************************
- * 開啟案件詳細資料
- ******************************************************/
+/* =========================================
+   建立案件詳細資料欄位
+========================================= */
+
+function appendDetailRow(list, label, value) {
+
+  const row = document.createElement('div');
+  row.className = 'detail-row';
+
+  const labelElement = document.createElement('strong');
+  labelElement.textContent = label;
+
+  const valueElement = document.createElement('span');
+  valueElement.textContent =
+    value == null ? '' : String(value);
+
+  row.append(labelElement, valueElement);
+
+  list.appendChild(row);
+
+}
+
+
+/* =========================================
+   開啟案件詳細資料
+========================================= */
 
 function openDetail(type, recordId) {
+
   if (!['purchase', 'request'].includes(type)) {
-  showToast('不合法的案件類型。');
-  return;
-}
+    showToast('不合法的案件類型。');
+    return;
+  }
 
-const records = type === 'purchase'
-  ? adminData.purchases
-  : adminData.requests;
+  if (!recordId) {
+    showToast('案件編號不存在。');
+    return;
+  }
 
-  const record = records.find(
-    item => String(item.recordId) === String(recordId)
+  const records = type === 'purchase'
+    ? adminData.purchases
+    : adminData.requests;
+
+  const record = records.find(item =>
+    String(item.recordId) === String(recordId)
   );
 
   if (!record) {
@@ -697,7 +980,9 @@ const records = type === 'purchase'
   document.getElementById('detailType').value = type;
 
   document.getElementById('detailStatus').value =
-    record.status || '待處理';
+    ALLOWED_STATUSES.includes(record.status)
+      ? record.status
+      : '待處理';
 
   const accountingGroup = document.getElementById(
     'accountingGroup'
@@ -706,8 +991,15 @@ const records = type === 'purchase'
   accountingGroup.hidden = type !== 'purchase';
 
   if (type === 'purchase') {
+
+    const accountingStatus =
+      ALLOWED_ACCOUNTING_STATUSES.includes(record.accountingStatus)
+        ? record.accountingStatus
+        : '待會計認定';
+
     document.getElementById('accountingStatus').value =
-      record.accountingStatus || '待會計認定';
+      accountingStatus;
+
   }
 
   const content = document.getElementById('detailContent');
@@ -715,103 +1007,165 @@ const records = type === 'purchase'
   content.innerHTML = '';
 
   const title = document.createElement('h3');
-  title.textContent = record.recordId;
-
-  const fields = type === 'purchase'
-    ? [
-        ['填報人', record.name],
-        ['部門', record.department],
-        ['採購日期', formatDate(record.purchaseDate)],
-        ['供應商', record.supplier],
-        ['品項名稱', record.itemName],
-        ['採購金額', Number(record.amount || 0).toLocaleString('zh-TW')],
-        ['綠色採購', record.ecoDecision],
-        ['綠色採購類型', record.ecoType],
-        ['備註', record.note],
-        ['會計認定', record.accountingStatus]
-      ]
-    : [
-        ['填報人', record.name],
-        ['部門', record.department],
-        ['需求類型', record.requestType],
-        ['需求內容', record.content],
-        ['備註', record.note]
-      ];
+  title.textContent = String(record.recordId);
 
   content.appendChild(title);
 
   const list = document.createElement('div');
   list.className = 'detail-list';
 
-  fields.forEach(([label, value]) => {
-    const row = document.createElement('div');
-    row.className = 'detail-row';
+  if (type === 'purchase') {
 
-    const labelElement = document.createElement('strong');
-    labelElement.textContent = label;
+    const amount = Number(record.amount);
 
-    const valueElement = document.createElement('span');
-    valueElement.textContent = value == null ? '' : value;
+    const fields = [
+      ['填報人', record.name],
+      ['部門', record.department],
+      ['採購日期', formatDate(record.purchaseDate)],
+      ['供應商', record.supplier],
+      ['品項名稱', record.itemName],
+      [
+        '採購金額',
+        Number.isFinite(amount)
+          ? amount.toLocaleString('zh-TW')
+          : ''
+      ],
+      ['綠色採購', record.ecoDecision],
+      ['綠色採購類型', record.ecoType],
+      ['備註', record.note],
+      ['會計認定', record.accountingStatus]
+    ];
 
-    row.append(labelElement, valueElement);
-    list.appendChild(row);
-  });
+    fields.forEach(([label, value]) => {
+      appendDetailRow(list, label, value);
+    });
+
+  } else {
+
+    const fields = [
+      ['填報人', record.name],
+      ['部門', record.department],
+      ['需求類型', record.requestType],
+      ['需求內容', record.content],
+      ['備註', record.note]
+    ];
+
+    fields.forEach(([label, value]) => {
+      appendDetailRow(list, label, value);
+    });
+
+  }
 
   content.appendChild(list);
 
+  // 附件連結只允許 HTTPS 網址
   if (record.attachmentUrl) {
-    const link = document.createElement('a');
 
-    link.href = record.attachmentUrl;
-    link.target = '_blank';
-    link.rel = 'noopener noreferrer';
-    link.textContent = '開啟附件';
+    try {
 
-    link.className = 'attachment-link';
+      const attachmentUrl = new URL(record.attachmentUrl);
 
-    content.appendChild(link);
+      if (attachmentUrl.protocol === 'https:') {
+
+        const link = document.createElement('a');
+
+        link.href = attachmentUrl.href;
+        link.target = '_blank';
+        link.rel = 'noopener noreferrer';
+        link.textContent = '開啟附件';
+        link.className = 'attachment-link';
+
+        content.appendChild(link);
+
+      }
+
+    } catch (error) {
+
+      console.warn('附件網址格式不正確。', error);
+
+    }
+
   }
 
   document.getElementById('detailModal').hidden = false;
+
 }
 
 
-/******************************************************
- * 儲存案件狀態
- ******************************************************/
+/* =========================================
+   儲存案件狀態
+========================================= */
 
 document.getElementById('statusForm')
   .addEventListener('submit', async function(event) {
+
     event.preventDefault();
 
     const button = document.getElementById(
       'saveStatusButton'
     );
 
-    try {
-      button.disabled = true;
-      button.textContent = '儲存中...';
+    if (!adminToken) {
+      showToast('登入已失效，請重新登入。');
+      await logoutAdmin();
+      return;
+    }
 
-      const type = document.getElementById(
-        'detailType'
+    const type = document.getElementById(
+      'detailType'
+    ).value;
+
+    const recordId = document.getElementById(
+      'detailRecordId'
+    ).value;
+
+    const status = document.getElementById(
+      'detailStatus'
+    ).value;
+
+    if (!['purchase', 'request'].includes(type)) {
+      showToast('案件類型不正確。');
+      return;
+    }
+
+    if (!recordId) {
+      showToast('案件編號不存在。');
+      return;
+    }
+
+    if (!ALLOWED_STATUSES.includes(status)) {
+      showToast('請選擇有效的處理狀態。');
+      return;
+    }
+
+    const data = {
+      token: adminToken,
+      type: type,
+      recordId: recordId,
+      status: status
+    };
+
+    if (type === 'purchase') {
+
+      const accountingStatus = document.getElementById(
+        'accountingStatus'
       ).value;
 
-      const data = {
-        token: adminToken,
-        type,
-        recordId: document.getElementById(
-          'detailRecordId'
-        ).value,
-        status: document.getElementById(
-          'detailStatus'
-        ).value
-      };
-
-      if (type === 'purchase') {
-        data.accountingStatus = document.getElementById(
-          'accountingStatus'
-        ).value;
+      if (
+        !ALLOWED_ACCOUNTING_STATUSES.includes(accountingStatus)
+      ) {
+        showToast('請選擇有效的會計認定狀態。');
+        return;
       }
+
+      data.accountingStatus = accountingStatus;
+
+    }
+
+    try {
+
+      button.disabled = true;
+      button.textContent = '儲存中...';
 
       const result = await serverCall(
         'adminUpdateStatus',
@@ -819,64 +1173,126 @@ document.getElementById('statusForm')
       );
 
       if (!result || result.success !== true) {
-  throw new Error(
-    result?.message || '案件更新失敗。'
-  );
-}
 
-showToast(result.message || '案件更新成功。');
+        throw new Error(
+          result && result.message
+            ? result.message
+            : '案件更新失敗。'
+        );
 
-closeDetail();
+      }
 
-await loadAdminData();
+      showToast(result.message || '案件更新成功。');
+
+      closeDetail();
+
+      await loadAdminData();
 
     } catch (error) {
-      showToast(error.message || '更新失敗。');
+
+      showToast(
+        error.message || '更新失敗，請稍後再試。'
+      );
+
+      if (isAuthenticationError(error)) {
+        await logoutAdmin();
+      }
 
     } finally {
+
       button.disabled = false;
       button.textContent = '儲存處理結果';
+
     }
+
   });
 
 
-/******************************************************
- * 關閉詳細視窗
- ******************************************************/
+/* =========================================
+   關閉詳細視窗
+========================================= */
 
 function closeDetail() {
+
   document.getElementById('detailModal').hidden = true;
+
 }
 
 
-/******************************************************
- * 共用工具
- ******************************************************/
+/* =========================================
+   日期格式化
+========================================= */
 
 function formatDate(value) {
-  if (!value) return '';
+
+  if (!value) {
+    return '';
+  }
 
   const date = new Date(value);
 
-  if (isNaN(date.getTime())) return String(value);
+  if (isNaN(date.getTime())) {
+    return String(value);
+  }
 
   return date.toLocaleString('zh-TW');
+
 }
 
+
+/* =========================================
+   提示訊息
+========================================= */
 
 function showToast(message) {
+
   const toast = document.getElementById('toast');
 
-  toast.textContent = message;
+  toast.textContent = String(message || '');
+
   toast.classList.add('show');
 
-  setTimeout(() => {
+  if (toastTimer) {
+    clearTimeout(toastTimer);
+  }
+
+  toastTimer = setTimeout(() => {
+
     toast.classList.remove('show');
+    toastTimer = null;
+
   }, 3000);
+
 }
+
+
+/* =========================================
+   點擊視窗外部關閉案件視窗
+========================================= */
+
+document.getElementById('detailModal')
+  .addEventListener('click', function(event) {
+
+    if (event.target === this) {
+      closeDetail();
+    }
+
+  });
+
+
+/* =========================================
+   初始化
+========================================= */
+
+document.addEventListener('DOMContentLoaded', function() {
+
+  document.getElementById('loginView').hidden = false;
+  document.getElementById('adminView').hidden = true;
+  document.getElementById('detailModal').hidden = true;
+
+});
 
 </script>
 
 </body>
 </html>
-
