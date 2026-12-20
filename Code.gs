@@ -24,7 +24,7 @@ const CONFIG = {
     'image/jpeg',
     'image/png'
   ],
-  ADMIN_CACHE_SECONDS: 3600
+  ADMIN_CACHE_SECONDS: 1800
 };
 
 const PURCHASE_HEADERS = [
@@ -1029,7 +1029,11 @@ function adminLogin(pin) {
   const token = Utilities.getUuid() + Utilities.getUuid();
 
   // Token 有效期 30 分鐘
-  cache.put('ADMIN_TOKEN_' + token, 'VALID', 1800);
+  cache.put(
+  'ADMIN_TOKEN_' + token,
+  'VALID',
+  CONFIG.ADMIN_CACHE_SECONDS
+);
 
   return {
     success: true,
