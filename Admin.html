@@ -293,6 +293,9 @@ let adminData = {
 
 let toastTimer = null;
 
+// 每次載入資料都增加序號，避免舊請求覆蓋新資料。
+let adminLoadSequence = 0;
+
 const ALLOWED_SERVER_FUNCTIONS = [
   'adminLogin',
   'adminLogout',
@@ -413,7 +416,7 @@ document.getElementById('loginForm')
 
       const loaded = await loadAdminData();
 
-      if (loaded) {
+      if (loaded && adminToken) {
         showToast('登入成功，歡迎使用管理後台。');
       }
 
@@ -443,7 +446,10 @@ async function logoutAdmin() {
 
   const token = adminToken;
 
-  // 先清除前端登入狀態
+  // 使所有尚未完成的資料載入請求失效。
+  adminLoadSequence++;
+
+  // 先清除前端登入狀態。
   adminToken = '';
 
   adminData = {
@@ -471,7 +477,7 @@ async function logoutAdmin() {
   document.getElementById('requestTableContainer').innerHTML =
     '<div class="empty-state">請先登入管理後台。</div>';
 
-  // 通知後端撤銷 Token
+  // 通知後端撤銷 Token。
   if (token) {
 
     try {
@@ -524,12 +530,24 @@ async function loadAdminData() {
     return false;
   }
 
+  const requestToken = adminToken;
+  const requestSequence = ++adminLoadSequence;
+
   try {
 
     const result = await serverCall(
       'getAdminData',
-      adminToken
+      requestToken
     );
+
+    // 如果期間已登出、換了 Token，或有更新的載入請求，
+    // 就不採用這次回傳的舊資料。
+    if (
+      requestToken !== adminToken ||
+      requestSequence !== adminLoadSequence
+    ) {
+      return false;
+    }
 
     if (
       !result ||
@@ -554,6 +572,14 @@ async function loadAdminData() {
     return true;
 
   } catch (error) {
+
+    // 過期請求的錯誤不應影響目前畫面。
+    if (
+      requestToken !== adminToken ||
+      requestSequence !== adminLoadSequence
+    ) {
+      return false;
+    }
 
     showToast(
       error.message || '管理資料載入失敗。'
@@ -775,6 +801,8 @@ function renderPurchaseTable() {
 
     tr.appendChild(
       createTextCell(
+        record.amount !== '' &&
+        record.amount != null &&
         Number.isFinite(amount)
           ? amount.toLocaleString('zh-TW')
           : ''
@@ -1026,6 +1054,8 @@ function openDetail(type, recordId) {
       ['品項名稱', record.itemName],
       [
         '採購金額',
+        record.amount !== '' &&
+        record.amount != null &&
         Number.isFinite(amount)
           ? amount.toLocaleString('zh-TW')
           : ''
@@ -1058,7 +1088,7 @@ function openDetail(type, recordId) {
 
   content.appendChild(list);
 
-  // 附件連結只允許 HTTPS 網址
+  // 附件連結只允許 HTTPS 網址。
   if (record.attachmentUrl) {
 
     try {
@@ -1138,8 +1168,10 @@ document.getElementById('statusForm')
       return;
     }
 
+    const requestToken = adminToken;
+
     const data = {
-      token: adminToken,
+      token: requestToken,
       type: type,
       recordId: recordId,
       status: status
@@ -1172,6 +1204,10 @@ document.getElementById('statusForm')
         data
       );
 
+      if (requestToken !== adminToken) {
+        return;
+      }
+
       if (!result || result.success !== true) {
 
         throw new Error(
@@ -1189,6 +1225,10 @@ document.getElementById('statusForm')
       await loadAdminData();
 
     } catch (error) {
+
+      if (requestToken !== adminToken) {
+        return;
+      }
 
       showToast(
         error.message || '更新失敗，請稍後再試。'
