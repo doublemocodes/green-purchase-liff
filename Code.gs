@@ -10,9 +10,10 @@
  *
  * 安全原則：
  * - 必須通過 LINE ID Token 驗證
- * - 必須在員工白名單內才能填報
+ * - 任何取得 LIFF 連結的人均可登入及提交
  * - 填報人只能讀取及修改自己的資料
  * - 管理員須使用獨立 PIN 登入
+ * - 管理員登入設有失敗次數限制
  ******************************************************/
 
 /******************************************************
@@ -63,6 +64,9 @@ const REQUEST_HEADERS = [
   '處理狀態',
   '最後更新時間'
 ];
+
+const ADMIN_LOGIN_MAX_ATTEMPTS = 5;
+const ADMIN_LOGIN_LOCK_SECONDS = 15 * 60;
 
 
 /******************************************************
@@ -166,11 +170,12 @@ function include(filename) {
  *
  * Script Properties 必須設定：
  * LINE_CHANNEL_ID
- * ALLOWED_LINE_USER_IDS
  * SPREADSHEET_ID
  * UPLOAD_FOLDER_ID
  * ADMIN_PIN
  * ADMIN_EMAILS
+ *
+ * 本系統採用 C 方案，不使用員工白名單。
  ******************************************************/
 
 function verifyLineUser_(idToken) {
@@ -184,16 +189,10 @@ function verifyLineUser_(idToken) {
   }
 
   const props = PropertiesService.getScriptProperties();
-
   const channelId = props.getProperty('LINE_CHANNEL_ID');
-  const allowedIds = props.getProperty('ALLOWED_LINE_USER_IDS');
 
   if (!channelId) {
     throw new Error('系統尚未設定 LINE_CHANNEL_ID。');
-  }
-
-  if (!allowedIds || !allowedIds.trim()) {
-    throw new Error('尚未設定員工白名單，系統暫停使用。');
   }
 
   let response;
@@ -211,6 +210,7 @@ function verifyLineUser_(idToken) {
       }
     );
   } catch (error) {
+    console.error('LINE 驗證服務連線失敗：', error);
     throw new Error('目前無法連線 LINE 驗證服務，請稍後再試。');
   }
 
@@ -229,6 +229,7 @@ function verifyLineUser_(idToken) {
   if (
     claims.iss !== 'https://access.line.me' ||
     claims.aud !== channelId ||
+    typeof claims.sub !== 'string' ||
     !claims.sub ||
     typeof claims.exp !== 'number' ||
     claims.exp <= Math.floor(Date.now() / 1000)
@@ -236,18 +237,14 @@ function verifyLineUser_(idToken) {
     throw new Error('LINE 登入資訊無效或已過期，請重新登入。');
   }
 
-  const employeeIds = allowedIds
-    .split(/[\n,;]+/)
-    .map(id => id.trim())
-    .filter(Boolean);
-
-  if (!employeeIds.includes(claims.sub)) {
-    throw new Error('您尚未取得本系統使用權限，請聯絡管理人員。');
-  }
-
   return {
     lineUserId: claims.sub,
-    name: claims.name || ''
+    name: (
+      typeof claims.name === 'string' &&
+      claims.name.trim()
+    )
+      ? claims.name.trim()
+      : 'LINE 使用者'
   };
 }
 
@@ -266,6 +263,22 @@ function getCurrentUser(idToken) {
 /******************************************************
  * 五、共用工具
  ******************************************************/
+
+/**
+ * 將 Google Sheets 日期轉成前端可接收的字串。
+ */
+function formatDateForClient_(value) {
+  if (value instanceof Date) {
+    return Utilities.formatDate(
+      value,
+      Session.getScriptTimeZone(),
+      "yyyy-MM-dd'T'HH:mm:ss"
+    );
+  }
+
+  return value == null ? '' : String(value);
+}
+
 
 function getSpreadsheet_() {
   const id = PropertiesService.getScriptProperties()
@@ -569,11 +582,11 @@ function savePurchase(data) {
       user.name,
       data.department || '',
       data.purchaseDate || '',
-      data.supplier,
-      data.itemName,
+      data.supplier.trim(),
+      data.itemName.trim(),
       amount,
       data.ecoDecision,
-      data.ecoDecision === '是' ? data.ecoType : '',
+      data.ecoDecision === '是' ? data.ecoType.trim() : '',
       data.note || '',
       attachmentUrl,
       '待處理',
@@ -674,8 +687,8 @@ function saveSimpleRequest(data) {
       user.lineUserId,
       user.name,
       data.department || '',
-      data.requestType,
-      data.content,
+      data.requestType.trim(),
+      data.content.trim(),
       data.note || '',
       attachmentUrl,
       '待處理',
@@ -814,7 +827,7 @@ function getMySheetRecords_(sheetName, lineUserId, type) {
         return {
           type: 'purchase',
           recordId: row[0],
-          createdAt: row[1],
+          createdAt: formatDateForClient_(row[1]),
           department: row[4],
           purchaseDate: row[5],
           supplier: row[6],
@@ -832,7 +845,7 @@ function getMySheetRecords_(sheetName, lineUserId, type) {
       return {
         type: 'request',
         recordId: row[0],
-        createdAt: row[1],
+        createdAt: formatDateForClient_(row[1]),
         department: row[4],
         requestType: row[5],
         content: row[6],
@@ -876,7 +889,6 @@ function updateMyRecord(data) {
   const user = verifyLineUser_(data.idToken);
   const isPurchase = data.type === 'purchase';
 
-  // 先驗證要更新的欄位
   if (isPurchase) {
     const amount = Number(data.amount);
 
@@ -968,7 +980,6 @@ function updateMyRecord(data) {
 
   const sheet = getSheet_(sheetName);
 
-  // 第一次確認回報編號確實屬於這位使用者
   let oldRow;
   let targetRow = -1;
 
@@ -999,14 +1010,12 @@ function updateMyRecord(data) {
     throw new Error('找不到資料，或您沒有修改權限。');
   }
 
-  // 附件上傳不放在資料鎖定期間
   let attachmentUrl = isPurchase ? oldRow[12] : oldRow[8];
 
   if (data.attachment && data.attachment.data) {
     attachmentUrl = saveAttachment_(data.attachment);
   }
 
-  // 再次鎖定並重新核對，避免期間資料被其他操作改動
   const lock = LockService.getScriptLock();
 
   if (!lock.tryLock(10000)) {
@@ -1037,11 +1046,11 @@ function updateMyRecord(data) {
       sheet.getRange(currentRow, 5, 1, 9).setValues([[
         data.department || '',
         data.purchaseDate || '',
-        data.supplier,
-        data.itemName,
+        data.supplier.trim(),
+        data.itemName.trim(),
         amount,
         data.ecoDecision,
-        data.ecoDecision === '是' ? data.ecoType : '',
+        data.ecoDecision === '是' ? data.ecoType.trim() : '',
         data.note || '',
         attachmentUrl
       ]]);
@@ -1051,8 +1060,8 @@ function updateMyRecord(data) {
     } else {
       sheet.getRange(currentRow, 5, 1, 5).setValues([[
         data.department || '',
-        data.requestType,
-        data.content,
+        data.requestType.trim(),
+        data.content.trim(),
         data.note || '',
         attachmentUrl
       ]]);
@@ -1073,6 +1082,11 @@ function updateMyRecord(data) {
 
 /******************************************************
  * 十一、管理員登入
+ *
+ * 安全機制：
+ * - PIN 不正確累積 5 次，暫停登入 15 分鐘
+ * - 登入成功後清除失敗紀錄
+ * - 管理員 Token 有效期限為 30 分鐘
  ******************************************************/
 
 function adminLogin(pin) {
@@ -1085,8 +1099,7 @@ function adminLogin(pin) {
 
   if (
     typeof pin !== 'string' ||
-    pin.length > 128 ||
-    pin !== adminPin
+    pin.length > 128
   ) {
     return {
       success: false,
@@ -1094,18 +1107,90 @@ function adminLogin(pin) {
     };
   }
 
-  const token = Utilities.getUuid() + Utilities.getUuid();
+  const cache = CacheService.getScriptCache();
+  const lock = LockService.getScriptLock();
 
-  CacheService.getScriptCache().put(
-    'ADMIN_TOKEN_' + token,
-    'VALID',
-    CONFIG.ADMIN_CACHE_SECONDS
-  );
+  if (!lock.tryLock(5000)) {
+    throw new Error('系統忙碌中，請稍後再試。');
+  }
 
-  return {
-    success: true,
-    token: token
-  };
+  try {
+    const lockUntil = Number(
+      cache.get('ADMIN_LOGIN_LOCK_UNTIL') || 0
+    );
+
+    if (lockUntil > Date.now()) {
+      const remainingMinutes = Math.ceil(
+        (lockUntil - Date.now()) / 60000
+      );
+
+      return {
+        success: false,
+        message:
+          '登入錯誤次數過多，請約 ' +
+          remainingMinutes +
+          ' 分鐘後再試。'
+      };
+    }
+
+    if (pin !== adminPin) {
+      let attempts = Number(
+        cache.get('ADMIN_LOGIN_FAIL_COUNT') || 0
+      );
+
+      attempts++;
+
+      if (attempts >= ADMIN_LOGIN_MAX_ATTEMPTS) {
+        const newLockUntil =
+          Date.now() + ADMIN_LOGIN_LOCK_SECONDS * 1000;
+
+        cache.put(
+          'ADMIN_LOGIN_LOCK_UNTIL',
+          String(newLockUntil),
+          ADMIN_LOGIN_LOCK_SECONDS
+        );
+
+        cache.remove('ADMIN_LOGIN_FAIL_COUNT');
+
+        return {
+          success: false,
+          message: '登入錯誤次數過多，請 15 分鐘後再試。'
+        };
+      }
+
+      cache.put(
+        'ADMIN_LOGIN_FAIL_COUNT',
+        String(attempts),
+        ADMIN_LOGIN_LOCK_SECONDS
+      );
+
+      return {
+        success: false,
+        message:
+          '管理員 PIN 錯誤，剩餘嘗試次數：' +
+          (ADMIN_LOGIN_MAX_ATTEMPTS - attempts)
+      };
+    }
+
+    cache.remove('ADMIN_LOGIN_FAIL_COUNT');
+    cache.remove('ADMIN_LOGIN_LOCK_UNTIL');
+
+    const token = Utilities.getUuid() + Utilities.getUuid();
+
+    cache.put(
+      'ADMIN_TOKEN_' + token,
+      'VALID',
+      CONFIG.ADMIN_CACHE_SECONDS
+    );
+
+    return {
+      success: true,
+      token: token
+    };
+
+  } finally {
+    lock.releaseLock();
+  }
 }
 
 
@@ -1124,7 +1209,11 @@ function verifyAdmin_(token) {
 
 
 function adminLogout(token) {
-  if (typeof token !== 'string') {
+  if (
+    typeof token !== 'string' ||
+    token.length < 30 ||
+    token.length > 128
+  ) {
     return false;
   }
 
@@ -1156,7 +1245,7 @@ function getAdminData(token) {
     purchases: purchases.slice(1).map((row, index) => ({
       rowNumber: index + 2,
       recordId: row[0],
-      createdAt: row[1],
+      createdAt: formatDateForClient_(row[1]),
       lineUserId: row[2],
       name: row[3],
       department: row[4],
@@ -1175,7 +1264,7 @@ function getAdminData(token) {
     requests: requests.slice(1).map((row, index) => ({
       rowNumber: index + 2,
       recordId: row[0],
-      createdAt: row[1],
+      createdAt: formatDateForClient_(row[1]),
       lineUserId: row[2],
       name: row[3],
       department: row[4],
