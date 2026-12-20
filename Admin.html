@@ -383,6 +383,14 @@ async function loadAdminData() {
       adminToken
     );
 
+    if (
+      !result ||
+      !Array.isArray(result.purchases) ||
+      !Array.isArray(result.requests)
+    ) {
+      throw new Error('管理資料格式不正確，請重新登入。');
+    }
+
     adminData = result;
 
     updateStatistics();
@@ -392,9 +400,13 @@ async function loadAdminData() {
   } catch (error) {
     showToast(error.message || '資料載入失敗。');
 
+    // Token 失效時，返回登入畫面
     if (
       error.message &&
-      error.message.indexOf('登入') !== -1
+      (
+        error.message.indexOf('登入') !== -1 ||
+        error.message.indexOf('Token') !== -1
+      )
     ) {
       logoutAdmin();
     }
@@ -661,9 +673,14 @@ function renderRequestTable() {
  ******************************************************/
 
 function openDetail(type, recordId) {
-  const records = type === 'purchase'
-    ? adminData.purchases
-    : adminData.requests;
+  if (!['purchase', 'request'].includes(type)) {
+  showToast('不合法的案件類型。');
+  return;
+}
+
+const records = type === 'purchase'
+  ? adminData.purchases
+  : adminData.requests;
 
   const record = records.find(
     item => String(item.recordId) === String(recordId)
@@ -801,11 +818,17 @@ document.getElementById('statusForm')
         data
       );
 
-      showToast(result.message);
+      if (!result || result.success !== true) {
+  throw new Error(
+    result?.message || '案件更新失敗。'
+  );
+}
 
-      closeDetail();
+showToast(result.message || '案件更新成功。');
 
-      await loadAdminData();
+closeDetail();
+
+await loadAdminData();
 
     } catch (error) {
       showToast(error.message || '更新失敗。');
