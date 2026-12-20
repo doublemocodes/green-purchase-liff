@@ -901,46 +901,6 @@ function getMySheetRecords_(sheetName, lineUserId, type) {
 }
 
 
-/**
- * 查詢本人單筆回報。
- */
-function getMyRecord(idToken, type, recordId) {
-    const user = verifyLineUser_(idToken);
-
-    const sheetName = type === 'purchase'
-        ? CONFIG.PURCHASE_SHEET
-        : CONFIG.REQUEST_SHEET;
-
-    const sheet = getSheet_(sheetName);
-    const values = sheet.getDataRange().getValues();
-
-    for (let i = 1; i < values.length; i++) {
-        const row = values[i];
-
-        if (
-            String(row[0]) === String(recordId) &&
-            String(row[2]) === user.lineUserId
-        ) {
-            const records = getMySheetRecords_(
-                sheetName,
-                user.lineUserId,
-                type
-            );
-
-            const record = records.find(
-                item => String(item.recordId) === String(recordId)
-            );
-
-            return {
-                success: true,
-                record: record || null
-            };
-        }
-    }
-
-    throw new Error('找不到資料，或您沒有權限查看。');
-}
-
 
 /******************************************************
  * 九、填報人修改自己的回報
@@ -951,22 +911,27 @@ function getMyRecord(idToken, type, recordId) {
  * 不允許修改回報編號、LINE ID、處理狀態、會計認定。
  */
 function updateMyRecord(data) {
-    const lock = LockService.getScriptLock();
-    lock.waitLock(30000);
+        if (
+    !data ||
+    typeof data !== 'object' ||
+    Array.isArray(data)
+) {
+    throw new Error('提交資料格式不正確。');
+}
 
-    try {
-        if (!data || typeof data !== 'object') {
-            throw new Error('提交資料格式不正確。');
-        }
+if (!['purchase', 'request'].includes(data.type)) {
+    throw new Error('不合法的回報類型。');
+}
 
-        if (!['purchase', 'request'].includes(data.type)) {
-            throw new Error('不合法的回報類型。');
-        }
+if (
+    typeof data.recordId !== 'string' ||
+    !data.recordId.trim() ||
+    data.recordId.length > 100
+) {
+    throw new Error('回報編號格式不正確。');
+}
 
-        if (!data.recordId) {
-            throw new Error('缺少回報編號。');
-        }
-
+        
         const user = verifyLineUser_(data.idToken);
 
         const type = data.type;
@@ -998,19 +963,60 @@ function updateMyRecord(data) {
         const oldRow = values[targetRow - 1];
 
         if (isPurchase) {
-            const amount = Number(data.amount);
+    const amount = Number(data.amount);
 
-            if (!data.itemName || !data.supplier) {
-                throw new Error('請填寫採購品項及供應商。');
-            }
+    if (
+        typeof data.itemName !== 'string' ||
+        !data.itemName.trim() ||
+        data.itemName.length > 200
+    ) {
+        throw new Error('採購品項不可空白，且不得超過 200 字。');
+    }
 
-            if (!Number.isFinite(amount) || amount < 0) {
-                throw new Error('採購金額格式不正確。');
-            }
+    if (
+        typeof data.supplier !== 'string' ||
+        !data.supplier.trim() ||
+        data.supplier.length > 200
+    ) {
+        throw new Error('供應商不可空白，且不得超過 200 字。');
+    }
 
-            if (data.ecoDecision === '是' && !data.ecoType) {
-                throw new Error('請選擇綠色採購類型。');
-            }
+    if (
+        data.amount === '' ||
+        data.amount === null ||
+        data.amount === undefined ||
+        !Number.isFinite(amount) ||
+        amount < 0 ||
+        amount > 999999999
+    ) {
+        throw new Error('採購金額格式不正確。');
+    }
+
+    if (!['是', '否'].includes(data.ecoDecision)) {
+        throw new Error('綠色採購認定格式不正確。');
+    }
+
+    if (
+        data.ecoDecision === '是' &&
+        (
+            typeof data.ecoType !== 'string' ||
+            !data.ecoType.trim() ||
+            data.ecoType.length > 100
+        )
+    ) {
+        throw new Error('請選擇正確的綠色採購類型。');
+    }
+
+    if (
+        data.note !== undefined &&
+        data.note !== null &&
+        (
+            typeof data.note !== 'string' ||
+            data.note.length > 2000
+        )
+    ) {
+        throw new Error('備註格式不正確，且不得超過 2000 字。');
+    }
 
             let attachmentUrl = oldRow[12];
 
@@ -1057,9 +1063,7 @@ function updateMyRecord(data) {
             message: '資料已更新。'
         };
 
-    } finally {
-        lock.releaseLock();
-    }
+   }
 }
 
 
